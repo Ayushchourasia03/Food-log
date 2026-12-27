@@ -15,13 +15,19 @@ export function SetupForm({ saved, firstTime }: { saved: Profile | null; firstTi
   const [inch, setInch] = useState('');
   const [activity, setActivity] = useState<string>(saved?.activity ?? '');
   const [aim, setAim] = useState<string>(saved?.aim ?? '');
+  const [target, setTarget] = useState(saved?.targetKg ? String(saved.targetKg) : '');
+  const [months, setMonths] = useState(saved?.months ? String(saved.months) : '');
   const [error, setError] = useState('');
   const [pending, start] = useTransition();
 
   const heightCm = unit === 'cm' ? Number(cm) : ft ? Math.round((Number(ft) * 12 + Number(inch)) * 2.54) : 0;
-  const profile = { sex, age: Number(age), heightCm, weightKg: Number(weight), activity, aim } as Profile;
-  const complete = sex && age && weight && (unit === 'cm' ? cm : ft) && activity && aim;
-  const plan = complete ? planTargets(profile) : null;
+  const profile = { sex, age: Number(age), heightCm, weightKg: Number(weight), activity, aim,
+    ...(aim && aim !== 'maintain' ? { targetKg: Number(target), months: Number(months) } : {}),
+  } as Profile;
+  const hasTarget = aim !== 'maintain';
+  const complete = sex && age && weight && (unit === 'cm' ? cm : ft) && activity && aim && (!hasTarget || (target && months));
+  // Under-18s are told straight away, without filling in the rest.
+  const plan = complete || (sex && Number(age) > 0 && Number(age) < 18) ? planTargets(profile) : null;
 
   const label = 'text-[13px] text-muted';
   const field = (id: string, text: string, value: string, set: (v: string) => void) => (
@@ -61,7 +67,13 @@ export function SetupForm({ saved, firstTime }: { saved: Profile | null; firstTi
         </button>
       </div>
       {select('activity', 'How active are you?', activity, setActivity, Object.entries(ACTIVITY).map(([v, a]) => [v, a.label]))}
-      {select('aim', 'What do you want to do?', aim, setAim, Object.entries(AIMS))}
+      {select('aim', 'What do you want to do?', aim, setAim, Object.entries(AIMS).map(([v, a]) => [v, a.label]))}
+      {aim && hasTarget && (
+        <div className="flex gap-2.5">
+          {field('target', 'Target weight (kg)', target, setTarget)}
+          {field('months', 'In how many months?', months, setMonths)}
+        </div>
+      )}
 
       {plan && !plan.ok && <p role="alert" className="text-[13px] text-danger">{plan.error}</p>}
       {plan?.ok && (
@@ -70,6 +82,7 @@ export function SetupForm({ saved, firstTime }: { saved: Profile | null; firstTi
           <p className="mt-1">
             Protein {plan.goals.protein} g · Carbs {plan.goals.carbs} g · Fat {plan.goals.fat} g · Fibre {plan.goals.fibre} g
           </p>
+          {plan.pace && <p className="mt-1 font-medium">{plan.pace}</p>}
           <p className={`mt-1 ${label}`}>
             You use about {plan.maintenance.toLocaleString('en-IN')} kcal a day. Your BMI is {plan.bmi}.
           </p>

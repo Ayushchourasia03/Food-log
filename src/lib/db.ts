@@ -46,7 +46,7 @@ const SCHEMA = `
   create table if not exists profiles (
     user_id text primary key references users (id) on delete cascade,
     sex text not null, age real not null, height_cm real not null, weight_kg real not null,
-    activity text not null, aim text not null
+    activity text not null, aim text not null, target_kg real, months real
   );
   create table if not exists attempts (
     key text primary key,
@@ -67,14 +67,16 @@ async function setUp(db: Client) {
   await db.batch(SCHEMA.split(';').filter((x) => x.trim()), 'write');
   const missing = async (table: string, column: string) =>
     !(await db.execute(`pragma table_info(${table})`)).rows.some((c) => c.name === column);
-  const [entries, foods, users] = await Promise.all([
+  const [entries, foods, users, profiles] = await Promise.all([
     missing('entries', 'user_id'), missing('custom_foods', 'user_id'), missing('users', 'google_sub'),
+    missing('profiles', 'target_kg'),
   ]);
   const owner = 'add column user_id text references users (id) on delete cascade';
   await db.batch([
     ...(entries ? [`alter table entries ${owner}`] : []),
     ...(foods ? [`alter table custom_foods ${owner}`] : []),
     ...(users ? ['alter table users add column google_sub text'] : []),
+    ...(profiles ? ['alter table profiles add column target_kg real', 'alter table profiles add column months real'] : []),
     'create unique index if not exists users_google_idx on users (google_sub)',
     'drop index if exists entries_day_idx',
     'create index if not exists entries_user_day_idx on entries (user_id, eaten_on)',
@@ -82,7 +84,7 @@ async function setUp(db: Client) {
   ], 'write');
 }
 
-const g = globalThis as unknown as { __foodDbV5?: Promise<Client> };
+const g = globalThis as unknown as { __foodDbV6?: Promise<Client> };
 
 async function connect(): Promise<Client> {
   const url = process.env.TURSO_DATABASE_URL;
@@ -105,7 +107,7 @@ async function connect(): Promise<Client> {
 
 function open(): Promise<Client> {
   // A failed connection is forgotten, so the next request tries again.
-  return (g.__foodDbV5 ??= connect().catch((e) => { g.__foodDbV5 = undefined; throw e; }));
+  return (g.__foodDbV6 ??= connect().catch((e) => { g.__foodDbV6 = undefined; throw e; }));
 }
 
 type Row = Record<string, unknown>;
@@ -262,6 +264,7 @@ export async function getProfile(userId: string): Promise<Profile | null> {
     ? {
         sex: r.sex as Profile['sex'], age: Number(r.age), heightCm: Number(r.height_cm), weightKg: Number(r.weight_kg),
         activity: r.activity as Profile['activity'], aim: r.aim as Profile['aim'],
+        targetKg: r.target_kg ? Number(r.target_kg) : undefined, months: r.months ? Number(r.months) : undefined,
       }
     : null;
 }
@@ -270,8 +273,8 @@ export async function getProfile(userId: string): Promise<Profile | null> {
 export async function putProfile(userId: string, p: Profile, x: Goals) {
   await (await open()).batch([
     {
-      sql: `insert or replace into profiles (user_id, sex, age, height_cm, weight_kg, activity, aim) values (?,?,?,?,?,?,?)`,
-      args: [userId, p.sex, p.age, p.heightCm, p.weightKg, p.activity, p.aim],
+      sql: `insert or replace into profiles (user_id, sex, age, height_cm, weight_kg, activity, aim, target_kg, months) values (?,?,?,?,?,?,?,?,?)`,
+      args: [userId, p.sex, p.age, p.heightCm, p.weightKg, p.activity, p.aim, p.targetKg ?? null, p.months ?? null],
     },
     { sql: PUT_GOALS, args: [userId, x.kcal, x.protein, x.carbs, x.fat, x.fibre] },
   ], 'write');

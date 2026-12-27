@@ -11,7 +11,19 @@ export const ACTIVITY = {
   active: { label: 'Hard exercise 6 to 7 days a week', factor: 1.725 },
 } as const;
 
-export const AIMS = { lose: 'Lose weight', maintain: 'Stay the same weight', gain: 'Gain weight or muscle' } as const;
+/**
+ * protein: grams per kg of body weight. fat: share of calories (carbs get the rest).
+ * maxKgWeek: fastest change we will plan for, so that a short timeframe cannot produce a crash diet.
+ */
+export const AIMS = {
+  lose: { label: 'Lose weight', protein: 1.8, fat: 0.25, maxKgWeek: 0.75 },
+  muscle: { label: 'Build muscle', protein: 2, fat: 0.2, maxKgWeek: 0.25 },
+  gain: { label: 'Gain weight', protein: 1.4, fat: 0.3, maxKgWeek: 0.5 },
+  maintain: { label: 'Stay the same weight', protein: 1.2, fat: 0.27, maxKgWeek: 0 },
+} as const;
+
+const KCAL_PER_KG = 7700; // rough energy in a kilogram of body weight
+const WEEKS_PER_MONTH = 4.345;
 
 export type Profile = {
   sex: 'female' | 'male';
@@ -20,9 +32,12 @@ export type Profile = {
   weightKg: number;
   activity: keyof typeof ACTIVITY;
   aim: keyof typeof AIMS;
+  /** The weight they want to reach, and by when. Not used for 'maintain'. */
+  targetKg?: number;
+  months?: number;
 };
 
-export type Plan = { ok: true; goals: Goals; maintenance: number; bmi: number; notes: string[] } | { ok: false; error: string };
+export type Plan = { ok: true; goals: Goals; maintenance: number; bmi: number; notes: string[]; pace: string | null } | { ok: false; error: string };
 
 const between = (n: unknown, lo: number, hi: number): n is number => typeof n === 'number' && n >= lo && n <= hi;
 const to10 = (n: number) => Math.round(n / 10) * 10;
@@ -39,35 +54,64 @@ export function planTargets(p: Profile): Plan {
 
   const m2 = (p.heightCm / 100) ** 2;
   const bmi = p.weightKg / m2;
+  const aim = AIMS[p.aim];
   if (p.aim === 'lose' && bmi < 18.5) {
     return fail('Your weight is already low for your height, so we will not suggest losing more. Choose another aim, or talk to a doctor.');
+  }
+  let change = 0; // kg to gain (positive) or lose (negative)
+  if (p.aim !== 'maintain') {
+    if (!between(p.targetKg, 30, 300)) return fail('Enter your target weight (30 to 300 kg).');
+    if (!between(p.months, 1, 36)) return fail('Enter how many months you want to take (1 to 36).');
+    change = p.targetKg - p.weightKg;
+    if (p.aim === 'lose' && change >= 0) return fail('To lose weight, the target must be below your weight now.');
+    if (p.aim === 'gain' && change <= 0) return fail('To gain weight, the target must be above your weight now.');
+    if (p.aim === 'muscle' && change < 0) return fail('To build muscle, the target cannot be below your weight now. To slim down first, choose Lose weight.');
+    if (p.aim === 'lose' && p.targetKg / m2 < 18.5) {
+      return fail(`That target is too low for your height. Choose ${Math.ceil(18.5 * m2)} kg or more.`);
+    }
   }
 
   const resting = 10 * p.weightKg + 6.25 * p.heightCm - 5 * p.age + (p.sex === 'male' ? 5 : -161);
   const maintenance = resting * ACTIVITY[p.activity].factor;
   const notes: string[] = [];
-  let kcal = maintenance;
-  if (p.aim === 'gain') kcal += 300;
+
+  // Calories needed to move that much in that time, limited to a safe weekly pace.
+  const wanted = change === 0 ? 0 : Math.abs(change) / (p.months! * WEEKS_PER_MONTH);
+  const safest = p.aim === 'lose' ? Math.min(aim.maxKgWeek, p.weightKg * 0.0075) : aim.maxKgWeek;
+  let daily = (Math.min(wanted, safest) * KCAL_PER_KG) / 7;
+  if (p.aim === 'lose') daily = Math.min(daily, maintenance * 0.25);
+  let kcal = maintenance + Math.sign(change) * daily;
   if (p.aim === 'lose') {
-    kcal -= Math.min(500, maintenance * 0.2);
     // Never suggest less than this without medical supervision (or less than maintenance, if that is lower still).
-    const floor = Math.min(p.sex === 'male' ? 1500 : 1200, maintenance);
-    if (kcal < floor) {
-      kcal = floor;
-      notes.push('We kept your calories from going too low, so weight loss will be slow.');
+    kcal = Math.max(kcal, Math.min(p.sex === 'male' ? 1500 : 1200, maintenance));
+  }
+  // Work out the pace before rounding, so rounding never stretches the timeframe.
+  const planned = Math.abs(kcal - maintenance);
+  kcal = to10(kcal);
+
+  let pace: string | null = null;
+  if (change !== 0) {
+    const perWeek = (planned * 7) / KCAL_PER_KG;
+    const months = Math.ceil(Math.abs(change) / perWeek / WEEKS_PER_MONTH - 0.05);
+    if (perWeek === 0 || (perWeek < 0.05 && wanted >= 0.05)) { // the calorie floor blocked the plan
+      notes.push('Your calories are already close to the safe minimum, so we cannot plan weight loss from food alone. Ask a doctor.');
+    } else {
+      const rate = perWeek < 0.05 ? 'Under 0.05' : `About ${perWeek.toFixed(2)}`;
+      pace = `${rate} kg a week: ${p.targetKg} kg in about ${Math.max(1, months)} ${months > 1 ? 'months' : 'month'}.`;
+      if (months > p.months!) notes.push(`${p.months} ${p.months! > 1 ? 'months is' : 'month is'} too fast to be safe, so we planned a steadier pace.`);
     }
   }
-  kcal = to10(kcal);
+  if (p.aim === 'muscle') notes.push('Muscle needs strength training 3 or more days a week. Food alone will not build it.');
 
   // For heavier people, protein is based on the top of the healthy weight range, not on total weight.
   const basis = Math.min(p.weightKg, 25 * m2);
-  const protein = Math.round(Math.min(basis * (p.aim === 'maintain' ? 1.2 : 1.6), (kcal * 0.35) / 4));
-  const fat = Math.round((kcal * 0.25) / 9);
+  const protein = Math.round(Math.min(basis * aim.protein, (kcal * 0.35) / 4));
+  const fat = Math.round((kcal * aim.fat) / 9);
   const carbs = Math.round((kcal - protein * 4 - fat * 9) / 4);
   const fibre = Math.round((kcal / 1000) * 14);
 
   return {
-    ok: true, maintenance: to10(maintenance), bmi: Math.round(bmi * 10) / 10, notes,
+    ok: true, maintenance: to10(maintenance), bmi: Math.round(bmi * 10) / 10, notes, pace,
     goals: { kcal, protein, carbs, fat, fibre },
   };
 }
