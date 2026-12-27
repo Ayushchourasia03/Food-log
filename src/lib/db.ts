@@ -258,6 +258,13 @@ export async function hasGoals(userId: string): Promise<boolean> {
   return (await one('select 1 from user_goals where user_id = ?', userId)) !== undefined;
 }
 
+export async function joinedOn(userId: string): Promise<string> {
+  const r = await one('select created_at from users where id = ?', userId);
+  return r
+    ? new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }).format(new Date(String(r.created_at)))
+    : '';
+}
+
 export async function getProfile(userId: string): Promise<Profile | null> {
   const r = await one('select * from profiles where user_id = ?', userId);
   return r

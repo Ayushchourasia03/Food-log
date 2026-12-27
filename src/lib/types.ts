@@ -35,7 +35,7 @@ export type Entry = {
 
 export type Goals = { kcal: number; protein: number; carbs: number; fat: number; fibre: number };
 
-export const DEFAULT_GOALS: Goals = { kcal: 2000, protein: 60, carbs: 250, fat: 65, fibre: 30 };
+export const DEFAULT_GOALS: Goals = { kcal: 2000, protein: 90, carbs: 250, fat: 65, fibre: 30 };
 
 export type User = { id: string; username: string };
 

@@ -1,32 +1,93 @@
+import Link from 'next/link';
 import { requireUser } from '@/lib/auth';
-import { hasGoogle } from '@/lib/db';
+import { getGoals, getProfile, hasGoogle, joinedOn } from '@/lib/db';
 import { googleOrigin } from '@/lib/google';
+import { ACTIVITY, AIMS, planTargets } from '@/lib/plan';
 import { AppHeader } from '@/components/AppHeader';
 import { GOOGLE_MESSAGES, GoogleButton } from '@/components/GoogleButton';
 
-export default async function AccountPage({ searchParams }: { searchParams: Promise<{ google?: string }> }) {
+export const dynamic = 'force-dynamic';
+
+function Details({ title, rows }: { title: string; rows: [string, string][] }) {
+  return (
+    <section className="card">
+      <h2 className="font-display text-lg font-semibold">{title}</h2>
+      <dl className="mt-2 divide-y divide-line">
+        {rows.map(([k, v]) => (
+          <div key={k} className="flex justify-between gap-4 py-2">
+            <dt className="text-muted">{k}</dt>
+            <dd className="text-right font-medium break-words">{v}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
+const feet = (cm: number) => {
+  const inches = Math.round(cm / 2.54);
+  return `${Math.floor(inches / 12)} ft ${inches % 12} in`;
+};
+
+export default async function ProfilePage({ searchParams }: { searchParams: Promise<{ google?: string }> }) {
   const user = await requireUser();
   const { google } = await searchParams;
-  const connected = await hasGoogle(user.id);
+  const [profile, goals, connected, joined] = await Promise.all([
+    getProfile(user.id), getGoals(user.id), hasGoogle(user.id), joinedOn(user.id),
+  ]);
   const available = (await googleOrigin()) !== null;
   const error = GOOGLE_MESSAGES[google ?? ''];
+  const plan = profile ? planTargets(profile) : null;
+  const differs = plan?.ok && (Object.keys(goals) as (keyof typeof goals)[]).some((k) => plan.goals[k] !== goals[k]);
 
   return (
     <>
-      <AppHeader active="account" username={user.username} />
-      <section className="card flex flex-col items-start gap-3">
-        <h2 className="font-display text-lg font-semibold">Your account</h2>
-        <p>Username: <strong>{user.username}</strong></p>
-        <p className="text-sm text-muted">
-          {connected
-            ? 'Google is connected. You can log in with Continue with Google.'
-            : available
-              ? 'Connect Google to log in to this same food log without your password.'
-              : 'Google sign-in is not available at this address.'}
+      <AppHeader active="profile" username={user.username} />
+
+      <Details title="Account" rows={[
+        ['Username', user.username],
+        ['Member since', joined],
+        ['Google', connected ? 'Connected' : 'Not connected'],
+      ]} />
+      {!connected && available && <GoogleButton link />}
+      {error && <p role="alert" className="text-[13px] text-danger">{error}</p>}
+
+      {profile ? (
+        <>
+          <Details title="Your details" rows={[
+            ['Sex', profile.sex === 'male' ? 'Male' : 'Female'],
+            ['Age', `${profile.age} years`],
+            ['Height', `${profile.heightCm} cm (${feet(profile.heightCm)})`],
+            ['Weight', `${profile.weightKg} kg`],
+            ...(plan?.ok ? [['BMI', String(plan.bmi)] as [string, string]] : []),
+            ['Activity', ACTIVITY[profile.activity].label],
+          ]} />
+          <Details title="Your goal" rows={[
+            ['Aim', AIMS[profile.aim].label],
+            ...(profile.targetKg ? [['Target weight', `${profile.targetKg} kg`] as [string, string]] : []),
+            ...(profile.months ? [['Time you chose', `${profile.months} ${profile.months > 1 ? 'months' : 'month'}`] as [string, string]] : []),
+            ...(plan?.ok && plan.pace ? [['Expected pace', plan.pace] as [string, string]] : []),
+          ]} />
+        </>
+      ) : (
+        <p className="card text-muted">You have not added your height, weight or goal yet.</p>
+      )}
+
+      <Details title="Daily targets" rows={[
+        ['Calories', `${goals.kcal.toLocaleString('en-IN')} kcal`],
+        ['Protein', `${goals.protein} g`],
+        ['Carbs', `${goals.carbs} g`],
+        ['Fat', `${goals.fat} g`],
+        ['Fibre', `${goals.fibre} g`],
+      ]} />
+      {differs && plan?.ok && (
+        <p className="text-[13px] text-muted">
+          We now suggest {plan.goals.kcal.toLocaleString('en-IN')} kcal and {plan.goals.protein} g protein for your details.
+          To use that, open the button below and tap Use these targets.
         </p>
-        {!connected && available && <GoogleButton link />}
-        {error && <p role="alert" className="text-[13px] text-danger">{error}</p>}
-      </section>
+      )}
+
+      <Link href="/setup" className="btn-primary">{profile ? 'Edit details and goal' : 'Add your details'}</Link>
     </>
   );
 }

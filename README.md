@@ -55,7 +55,7 @@ The first account created takes over any food logged before accounts were added.
 ## Daily targets
 
 The first time someone logs in, the app asks their sex, age, weight, height, activity and aim, then suggests
-calories, protein, carbs, fat and fibre. Aims are lose weight, build muscle (more protein, less fat), gain weight, or
+calories, protein, carbs, fat and fibre (protein includes an extra 30 g). The **Profile** tab shows these details. Aims are lose weight, build muscle (more protein, less fat), gain weight, or
 stay the same. For the first three they give a target weight and a number of months, and the calories follow from
 that, limited to a safe weekly pace. They can skip it, redo it later or edit any number under **Daily targets**.
 The answers are saved with their account. The numbers are estimates for adults, not medical advice.

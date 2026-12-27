@@ -91,7 +91,7 @@ export function SetupForm({ saved, firstTime }: { saved: Profile | null; firstTi
       )}
       <p className={label}>
         This is an estimate, not medical advice. If you are pregnant, breastfeeding or have a health condition, ask a
-        doctor before following it. You can change the numbers any time under Daily targets.
+        doctor before following it, especially with kidney disease, as the protein is on the high side. You can change the numbers any time under Daily targets.
       </p>
       {error && <p role="alert" className="text-[13px] text-danger">{error}</p>}
 

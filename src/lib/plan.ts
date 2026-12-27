@@ -12,7 +12,7 @@ export const ACTIVITY = {
 } as const;
 
 /**
- * protein: grams per kg of body weight. fat: share of calories (carbs get the rest).
+ * protein: grams per kg of body weight, before EXTRA_PROTEIN_G. fat: share of calories (carbs get the rest).
  * maxKgWeek: fastest change we will plan for, so that a short timeframe cannot produce a crash diet.
  */
 export const AIMS = {
@@ -24,6 +24,7 @@ export const AIMS = {
 
 const KCAL_PER_KG = 7700; // rough energy in a kilogram of body weight
 const WEEKS_PER_MONTH = 4.345;
+const EXTRA_PROTEIN_G = 30; // added on top for every aim
 
 export type Profile = {
   sex: 'female' | 'male';
@@ -105,7 +106,8 @@ export function planTargets(p: Profile): Plan {
 
   // For heavier people, protein is based on the top of the healthy weight range, not on total weight.
   const basis = Math.min(p.weightKg, 25 * m2);
-  const protein = Math.round(Math.min(basis * aim.protein, (kcal * 0.35) / 4));
+  // The extra is capped only for very small calorie budgets, so that carbs are not squeezed out.
+  const protein = Math.round(Math.min(Math.min(basis * aim.protein, (kcal * 0.35) / 4) + EXTRA_PROTEIN_G, (kcal * 0.45) / 4));
   const fat = Math.round((kcal * aim.fat) / 9);
   const carbs = Math.round((kcal - protein * 4 - fat * 9) / 4);
   const fibre = Math.round((kcal / 1000) * 14);
