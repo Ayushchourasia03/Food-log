@@ -1,0 +1,90 @@
+@import 'tailwindcss';
+
+:root {
+  --bg: #f2f5f0;
+  --surface: #ffffff;
+  --surface-2: #e8eee7;
+  --fg: #16201a;
+  --muted: #566559;
+  --line: #d5ddd4;
+  --accent: #0b6e5c;
+  --accent-fg: #ffffff;
+  --danger: #b3322f;
+  --protein: #3559c7;
+  --carbs: #c07a00;
+  --fat: #c0405f;
+  --fibre: #3c8a3e;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0e1411;
+    --surface: #161f1a;
+    --surface-2: #1f2a24;
+    --fg: #e6eee8;
+    --muted: #9aaa9f;
+    --line: #2b382f;
+    --accent: #4cc7a8;
+    --accent-fg: #06201a;
+    --danger: #ff8a84;
+    --protein: #7c9bff;
+    --carbs: #f0ae3b;
+    --fat: #ff86a2;
+    --fibre: #7bcb7d;
+    color-scheme: dark;
+  }
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface2: var(--surface-2);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-accent-fg: var(--accent-fg);
+  --color-danger: var(--danger);
+  --color-protein: var(--protein);
+  --color-carbs: var(--carbs);
+  --color-fat: var(--fat);
+  --color-fibre: var(--fibre);
+  --font-sans: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Space Grotesk Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.45;
+  -webkit-text-size-adjust: 100%;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@layer components {
+  .card { @apply rounded-2xl border border-line bg-surface p-4; }
+  .field-input {
+    @apply h-10 w-full min-w-0 rounded-xl border border-line bg-bg px-3 text-fg;
+  }
+  .btn-primary {
+    @apply inline-flex h-10 items-center justify-center rounded-xl bg-accent px-5 font-semibold text-accent-fg disabled:opacity-50;
+  }
+  .btn-ghost {
+    @apply inline-flex h-10 items-center justify-center rounded-xl border border-line bg-surface px-4 font-medium disabled:opacity-50;
+  }
+  .btn-outline {
+    @apply inline-flex items-center justify-center rounded-xl border border-accent px-3 py-2 text-left font-medium text-accent disabled:opacity-50;
+  }
+  .link-btn { @apply text-[13px] text-muted underline; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}

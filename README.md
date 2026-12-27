@@ -1,0 +1,102 @@
+# Daily food log
+
+Log what you eat and see calories, protein, carbs, fat and fibre add up through the day.
+Includes about 260 Indian and everyday foods, barcode lookup, online search for packaged foods,
+daily targets, and 7 and 30 day trend charts.
+
+Everything here is free and runs on your own computer. Each person has their own login, stored on your computer. There is no paid service.
+
+| Part | What it is | Cost |
+| --- | --- | --- |
+| App | Next.js 16, React 19, TypeScript, Tailwind CSS 4 | Free, open source |
+| Database | SQLite file, using the driver built into Node | Free, nothing to install |
+| Packaged foods | Open Food Facts (barcode and name search) | Free, no key |
+| Editor | VS Code | Free |
+
+## Set up in VS Code
+
+1. Install **Node.js LTS** (version 22.13 or newer) from https://nodejs.org. It is free.
+   Install **VS Code** from https://code.visualstudio.com if you do not have it.
+2. Unzip this folder. In VS Code choose **File > Open Folder** and pick it.
+   Click **Install** if VS Code offers the recommended extensions.
+3. Press **Ctrl+Shift+B** (**Cmd+Shift+B** on Mac) and choose **Start food log**.
+   It installs the packages the first time, then starts the app.
+4. Open http://localhost:3000 in your browser.
+
+Prefer the terminal? Open one in VS Code (**Terminal > New Terminal**) and run:
+
+```
+npm install
+npm run dev
+```
+
+Stop the app with Ctrl+C in that terminal.
+
+If `npm run check` says Node is too old, install the current LTS from nodejs.org and reopen VS Code.
+On Windows, if PowerShell refuses to run `npm`, use **Command Prompt** instead or run
+`Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once.
+
+## Your data
+
+Your log is one file: `data/food-log.db`, created the first time you open the app.
+Copy that file to back it up. Install the **SQLite Viewer** extension in VS Code to look inside it.
+Set `FOOD_LOG_DB=/path/to/file.db` to keep it somewhere else.
+
+## Accounts
+
+The first time you open the app, choose **Create an account**. Each person has their own log, foods and targets.
+If you logged food before accounts were added, the first account created takes it over, so create yours first.
+
+Anyone who can open the app can create an account. Passwords are stored only as salted hashes in `data/food-log.db`,
+but the food entries in that file are not encrypted, so whoever has the file can read them.
+
+There is no reset email. If someone forgets their password, run this in the project folder:
+
+```
+npm run reset-password -- USERNAME
+```
+
+## Google sign-in
+
+Optional and free. It adds a **Continue with Google** button next to the password login. Set it up once:
+
+1. Open https://console.developers.google.com/auth/clients and sign in. Create a project if it asks, and
+   register the app: any name, your email, and **External** as the audience.
+2. Click **Create client** and choose **Web application**.
+3. Under **Authorized redirect URIs** add exactly `http://localhost:3000/api/auth/google/callback`
+4. Click **Create**. Copy the client ID and the client secret now, because Google shows the secret only once.
+5. Copy `.env.example` to a new file named `.env.local`, paste both values in, and restart the app.
+
+The app asks Google only for your ID and email address, and uses the email just to suggest a username.
+
+If you already have a password login, log in with it first, click your username, then **Connect Google**.
+Using **Continue with Google** straight away makes a new, separate food log.
+
+Google does not allow Wi-Fi addresses such as `http://192.168.1.5:3000`, so the button is hidden there.
+People on phones use a username and password. To give a Google user a password, run the reset command above.
+
+## Using it on your phone
+
+Stop the dev server, run `npm run build` and then `npm start -- -H 0.0.0.0`, and open `http://YOUR-COMPUTER-IP:3000` on a phone on the same Wi-Fi.
+Phones only allow camera barcode scanning on secure pages, so on the phone type the barcode number instead.
+Nothing is shared outside your network. Others on that Wi-Fi can open the address and create an account, but
+cannot see your log. Passwords travel over plain http, so only do this on a network you trust.
+
+## Run it faster, without the dev server
+
+```
+npm run build
+npm start
+```
+
+## Where things are
+
+- `src/lib/foods.ts` the built-in food list. Add a row to add a food.
+- `src/lib/db.ts` the SQLite tables and queries.
+- `src/app/actions.ts` saving and deleting (server actions).
+- `src/lib/auth.ts` passwords and login sessions. `src/app/auth-actions.ts` log in, sign up, log out.
+- `src/lib/google.ts` Google sign-in.
+- `src/lib/off.ts` Open Food Facts lookups.
+- `src/app/log`, `src/app/trends` the two pages.
+
+Nutrition values are typical estimates per serving. Home cooking varies, so treat totals as a close guide.

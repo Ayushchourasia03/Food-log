@@ -1,0 +1,10 @@
+import { redirect } from 'next/navigation';
+import { getUser } from '@/lib/auth';
+import { googleOrigin } from '@/lib/google';
+import { AuthForm } from '@/components/AuthForm';
+
+export default async function Page({ searchParams }: { searchParams: Promise<{ google?: string }> }) {
+  if (await getUser()) redirect('/log');
+  const { google } = await searchParams;
+  return <AuthForm mode="login" google={(await googleOrigin()) !== null} googleResult={google} />;
+}
