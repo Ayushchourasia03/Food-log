@@ -13,7 +13,7 @@ export default async function TrendsPage() {
   const [totals, goals] = await Promise.all([dailyTotals(user.id, since), getGoals(user.id)]);
   return (
     <>
-      <AppHeader active="trends" username={user.username} />
+      <AppHeader active="trends" />
       <TrendsView totals={totals} goals={goals} />
     </>
   );

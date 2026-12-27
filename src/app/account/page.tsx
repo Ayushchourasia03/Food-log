@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { logOut } from '@/app/auth-actions';
 import { requireUser } from '@/lib/auth';
 import { getGoals, getProfile, hasGoogle, joinedOn } from '@/lib/db';
 import { googleOrigin } from '@/lib/google';
@@ -42,7 +43,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
 
   return (
     <>
-      <AppHeader active="profile" username={user.username} />
+      <AppHeader active="profile" />
 
       <Details title="Account" rows={[
         ['Username', user.username],
@@ -88,6 +89,9 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
       )}
 
       <Link href="/setup" className="btn-primary">{profile ? 'Edit details and goal' : 'Add your details'}</Link>
+      <form action={logOut} className="flex">
+        <button type="submit" className="btn-ghost w-full text-danger">Log out</button>
+      </form>
     </>
   );
 }

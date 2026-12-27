@@ -10,7 +10,7 @@ export default async function SetupPage() {
   const [profile, has] = await Promise.all([getProfile(user.id), hasGoals(user.id)]);
   return (
     <>
-      <AppHeader active="setup" username={user.username} />
+      <AppHeader active="setup" />
       <SetupForm saved={profile} firstTime={!has} />
     </>
   );
