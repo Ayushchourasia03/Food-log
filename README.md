@@ -4,12 +4,12 @@ Log what you eat and see calories, protein, carbs, fat and fibre add up through 
 Includes about 260 Indian and everyday foods, barcode lookup, online search for packaged foods,
 daily targets, and 7 and 30 day trend charts.
 
-Everything here is free and runs on your own computer. Each person has their own login, stored on your computer. There is no paid service.
+Everything here is free. It runs on your own computer, or online if you choose to host it. Each person has their own login. There is no paid service.
 
 | Part | What it is | Cost |
 | --- | --- | --- |
 | App | Next.js 16, React 19, TypeScript, Tailwind CSS 4 | Free, open source |
-| Database | SQLite file, using the driver built into Node | Free, nothing to install |
+| Database | SQLite file on your computer, or Turso when hosted online | Free |
 | Packaged foods | Open Food Facts (barcode and name search) | Free, no key |
 | Editor | VS Code | Free |
 
@@ -75,6 +75,25 @@ Using **Continue with Google** straight away makes a new, separate food log.
 Google does not allow Wi-Fi addresses such as `http://192.168.1.5:3000`, so the button is hidden there.
 People on phones use a username and password. To give a Google user a password, run the reset command above.
 
+## Hosting it online
+
+The free route is Vercel for the app and Turso for the database, because Vercel does not keep local files.
+Vercel's free plan is meant for personal use.
+
+1. Create a database at https://turso.tech. Put its URL and token in a file named `.env.turso.local`:
+   ```
+   TURSO_DATABASE_URL=libsql://...
+   TURSO_AUTH_TOKEN=...
+   ```
+2. To bring your existing accounts and logs along, run `npm run copy-online` before anyone uses the new site.
+3. Import the GitHub repository at https://vercel.com/new and set these environment variables:
+   `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `INVITE_CODE`.
+   New people must type the invite code to create an account, so make it long and hard to guess.
+4. In your Google client, add `https://YOUR-SITE.vercel.app/api/auth/google/callback` as another redirect URI.
+
+The app on your computer keeps using its own file, so the two do not share new entries.
+To reset a password on the hosted site, run `npm run reset-password -- USERNAME --online`.
+
 ## Using it on your phone
 
 Stop the dev server, run `npm run build` and then `npm start -- -H 0.0.0.0`, and open `http://YOUR-COMPUTER-IP:3000` on a phone on the same Wi-Fi.
@@ -95,6 +114,7 @@ npm start
 - `src/lib/db.ts` the SQLite tables and queries.
 - `src/app/actions.ts` saving and deleting (server actions).
 - `src/lib/auth.ts` passwords and login sessions. `src/app/auth-actions.ts` log in, sign up, log out.
+- `src/lib/invite.ts` who may create an account.
 - `src/lib/google.ts` Google sign-in.
 - `src/lib/off.ts` Open Food Facts lookups.
 - `src/app/log`, `src/app/trends` the two pages.

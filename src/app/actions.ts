@@ -30,7 +30,7 @@ export async function addEntry(input: {
     return { ok: false, error: 'That entry has a missing or invalid value.' };
   }
   try {
-    const entry = db.insertEntry(user.id, { eaten_on: input.eaten_on, meal: input.meal as Meal, name, serving, qty, ...n });
+    const entry = await db.insertEntry(user.id, { eaten_on: input.eaten_on, meal: input.meal as Meal, name, serving, qty, ...n });
     revalidatePath('/trends');
     return { ok: true, data: entry };
   } catch {
@@ -42,7 +42,7 @@ export async function deleteEntry(id: string): Promise<Result<null>> {
   const user = await getUser();
   if (!user) return LOGGED_OUT;
   try {
-    db.removeEntry(user.id, String(id));
+    await db.removeEntry(user.id, String(id));
     revalidatePath('/trends');
     return { ok: true, data: null };
   } catch {
@@ -61,7 +61,7 @@ export async function saveGoals(goals: Goals): Promise<Result<Goals>> {
     return { ok: false, error: 'Targets must be numbers above zero.' };
   }
   try {
-    db.putGoals(user.id, clean);
+    await db.putGoals(user.id, clean);
     revalidatePath('/trends');
     return { ok: true, data: clean };
   } catch {
@@ -80,7 +80,7 @@ export async function saveCustomFood(input: {
   const source = ['manual', 'barcode', 'online'].includes(input.source) ? input.source : 'manual';
   if (!name || !n) return { ok: false, error: 'Give the food a name and valid numbers.' };
   try {
-    return { ok: true, data: db.insertCustomFood(user.id, { name, serving, source, ...n }) };
+    return { ok: true, data: await db.insertCustomFood(user.id, { name, serving, source, ...n }) };
   } catch {
     return { ok: false, error: 'Could not save that food.' };
   }
@@ -90,7 +90,7 @@ export async function deleteCustomFood(id: string): Promise<Result<null>> {
   const user = await getUser();
   if (!user) return LOGGED_OUT;
   try {
-    db.removeCustomFood(user.id, String(id));
+    await db.removeCustomFood(user.id, String(id));
     return { ok: true, data: null };
   } catch {
     return { ok: false, error: 'Could not remove that food.' };

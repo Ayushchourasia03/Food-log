@@ -5,8 +5,8 @@ import { useActionState } from 'react';
 import { GOOGLE_MESSAGES, GoogleButton } from './GoogleButton';
 import { logIn, signUp } from '@/app/auth-actions';
 
-export function AuthForm({ mode, google, googleResult }: {
-  mode: 'login' | 'signup'; google: boolean; googleResult?: string;
+export function AuthForm({ mode, google, googleResult, invite = false }: {
+  mode: 'login' | 'signup'; google: boolean; invite?: boolean; googleResult?: string;
 }) {
   const isNew = mode === 'signup';
   const [state, action, pending] = useActionState(isNew ? signUp : logIn, null);
@@ -16,6 +16,12 @@ export function AuthForm({ mode, google, googleResult }: {
       <h1 className="font-display text-2xl font-bold tracking-tight">Daily food log</h1>
       <form action={action} className="card flex flex-col gap-3.5">
         <h2 className="font-display text-lg font-semibold">{isNew ? 'Create account' : 'Log in'}</h2>
+        {invite && (
+          <div className="flex flex-col gap-1">
+            <label htmlFor="invite" className="text-[13px] text-muted">Invite code</label>
+            <input id="invite" name="invite" className="field-input" required maxLength={200} autoComplete="off" autoCapitalize="none" spellCheck={false} />
+          </div>
+        )}
         <div className="flex flex-col gap-1">
           <label htmlFor="username" className="text-[13px] text-muted">Username</label>
           <input
@@ -48,7 +54,7 @@ export function AuthForm({ mode, google, googleResult }: {
         {google && (
           <>
             <p className="text-center text-[13px] text-muted">or</p>
-            <GoogleButton />
+            <GoogleButton submit={invite} />
           </>
         )}
       </form>

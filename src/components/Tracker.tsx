@@ -100,7 +100,6 @@ export function Tracker({
       <GoalsForm goals={goals} onSaved={setGoals} />
       <p className="text-[13px] text-muted">
         Values are typical estimates for one serving. Home cooking varies, so treat totals as a close guide, not a measurement.
-        Your log is stored in a file on this computer.
       </p>
     </>
   );

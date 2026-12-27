@@ -15,15 +15,13 @@ export async function logIn(_prev: AuthState, form: FormData): Promise<AuthState
   const username = read(form, 'username').trim().toLowerCase().slice(0, 30);
   const password = read(form, 'password').slice(0, 200);
   if (!username || !password) return { error: 'Enter your username and password.', username };
-  if (auth.isLocked(username)) return { error: 'Too many wrong tries. Wait 15 minutes, then try again.', username };
+  if (await auth.tooManyLogins(username)) return { error: 'Too many wrong tries. Wait 15 minutes, then try again.', username };
 
-  // Counted before the slow check, so many guesses sent at once cannot slip past the limit.
-  auth.recordFail(username);
-  const user = db.findUser(username);
+  const user = await db.findUser(username);
   if (!(await auth.verifyPassword(password, user?.password_hash)) || !user) {
     return { error: 'Wrong username or password.', username };
   }
-  auth.clearFails(username);
+  await auth.clearLogins(username);
   await auth.startSession(user.id);
   redirect('/log');
 }
@@ -37,7 +35,10 @@ export async function signUp(_prev: AuthState, form: FormData): Promise<AuthStat
   if (password.length < 8 || password.length > 200) return { error: 'Use a password of 8 to 200 characters.', username };
   if (password !== read(form, 'confirm')) return { error: 'The two passwords do not match.', username };
 
-  const user = db.insertUser(username, await auth.hashPassword(password));
+  const problem = await auth.inviteProblem(read(form, 'invite'));
+  if (problem) return { error: problem, username };
+
+  const user = await db.insertUser(username, await auth.hashPassword(password));
   if (!user) return { error: 'That username is taken.', username };
   await auth.startSession(user.id);
   redirect('/log');

@@ -20,12 +20,13 @@ export default async function LogPage({ searchParams }: { searchParams: Promise<
     );
   }
 
+  const [entries, goals, custom] = await Promise.all([listEntries(user.id, date), getGoals(user.id), listCustomFoods(user.id)]);
   return (
     <>
       <AppHeader active="log" username={user.username} />
       <Tracker
-        key={date} date={date} initialEntries={listEntries(user.id, date)} initialGoals={getGoals(user.id)}
-        initialCustom={listCustomFoods(user.id)}
+        key={date} date={date} initialEntries={entries} initialGoals={goals}
+        initialCustom={custom}
       />
     </>
   );

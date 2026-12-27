@@ -1,13 +1,14 @@
 import 'server-only';
-import { DatabaseSync } from 'node:sqlite';
+import { createClient, type Client } from '@libsql/client';
 import { mkdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { DEFAULT_GOALS, type Entry, type Food, type Goals, type Meal, type Nutrition, type User } from './types';
 
 /**
- * Local SQLite database (Node's built-in driver, so nothing to install or pay for).
- * The file lives in ./data/food-log.db unless FOOD_LOG_DB says otherwise.
+ * SQLite database. Online it is Turso (hosted SQLite), when TURSO_DATABASE_URL is set.
+ * Otherwise it is a file, ./data/food-log.db unless FOOD_LOG_DB says otherwise.
  */
 const SCHEMA = `
   create table if not exists goals (
@@ -41,6 +42,11 @@ const SCHEMA = `
     user_id text not null references users (id) on delete cascade,
     expires_at integer not null
   );
+  create table if not exists attempts (
+    key text primary key,
+    count integer not null,
+    until integer not null
+  );
   create table if not exists user_goals (
     user_id text primary key references users (id) on delete cascade,
     kcal real not null, protein real not null, carbs real not null, fat real not null, fibre real not null
@@ -51,45 +57,58 @@ const SCHEMA = `
  * Files made before accounts existed have no user_id, and keep targets in the one-row goals table.
  * Rows left with a null user_id are given to the first account created (see insertUser).
  */
-function addOwners(db: DatabaseSync) {
-  for (const table of ['entries', 'custom_foods']) {
-    const cols = db.prepare(`pragma table_info(${table})`).all();
-    if (!cols.some((c) => c.name === 'user_id')) {
-      db.exec(`alter table ${table} add column user_id text references users (id) on delete cascade`);
-    }
-  }
-  if (!db.prepare('pragma table_info(users)').all().some((c) => c.name === 'google_sub')) {
-    db.exec('alter table users add column google_sub text');
-  }
-  db.exec(`
-    create unique index if not exists users_google_idx on users (google_sub);
-    drop index if exists entries_day_idx;
-    create index if not exists entries_user_day_idx on entries (user_id, eaten_on);
-    create index if not exists custom_foods_user_idx on custom_foods (user_id);
-  `);
+async function setUp(db: Client) {
+  await db.batch(SCHEMA.split(';').filter((x) => x.trim()), 'write');
+  const missing = async (table: string, column: string) =>
+    !(await db.execute(`pragma table_info(${table})`)).rows.some((c) => c.name === column);
+  const [entries, foods, users] = await Promise.all([
+    missing('entries', 'user_id'), missing('custom_foods', 'user_id'), missing('users', 'google_sub'),
+  ]);
+  const owner = 'add column user_id text references users (id) on delete cascade';
+  await db.batch([
+    ...(entries ? [`alter table entries ${owner}`] : []),
+    ...(foods ? [`alter table custom_foods ${owner}`] : []),
+    ...(users ? ['alter table users add column google_sub text'] : []),
+    'create unique index if not exists users_google_idx on users (google_sub)',
+    'drop index if exists entries_day_idx',
+    'create index if not exists entries_user_day_idx on entries (user_id, eaten_on)',
+    'create index if not exists custom_foods_user_idx on custom_foods (user_id)',
+  ], 'write');
 }
 
-const g = globalThis as unknown as { __foodDbV3?: DatabaseSync };
+const g = globalThis as unknown as { __foodDbV4?: Promise<Client> };
 
-function open(): DatabaseSync {
-  if (!g.__foodDbV3) {
+async function connect(): Promise<Client> {
+  const url = process.env.TURSO_DATABASE_URL;
+  let db: Client;
+  if (url) {
+    db = createClient({ url, authToken: process.env.TURSO_AUTH_TOKEN });
+  } else {
+    // Vercel throws away local files, so refuse instead of quietly losing people's logs.
+    if (process.env.VERCEL) throw new Error('Set TURSO_DATABASE_URL and TURSO_AUTH_TOKEN in the Vercel project settings.');
     const file = process.env.FOOD_LOG_DB
       ? resolve(/* turbopackIgnore: true */ process.env.FOOD_LOG_DB)
       : join(/* turbopackIgnore: true */ process.cwd(), 'data', 'food-log.db');
     mkdirSync(dirname(file), { recursive: true });
-    const db = new DatabaseSync(file);
-    db.exec('pragma journal_mode = wal; pragma foreign_keys = on; pragma busy_timeout = 5000;');
-    db.exec(SCHEMA);
-    addOwners(db);
-    g.__foodDbV3 = db;
+    db = createClient({ url: pathToFileURL(file).href });
+    await db.execute('pragma journal_mode = wal');
   }
-  return g.__foodDbV3;
+  await setUp(db);
+  return db;
+}
+
+function open(): Promise<Client> {
+  // A failed connection is forgotten, so the next request tries again.
+  return (g.__foodDbV4 ??= connect().catch((e) => { g.__foodDbV4 = undefined; throw e; }));
 }
 
 type Row = Record<string, unknown>;
-const all = (sql: string, ...args: (string | number)[]) => open().prepare(sql).all(...args) as Row[];
-const one = (sql: string, ...args: (string | number)[]) => open().prepare(sql).get(...args) as Row | undefined;
-const run = (sql: string, ...args: (string | number)[]) => open().prepare(sql).run(...args);
+type Args = (string | number)[];
+const query = async (sql: string, ...args: Args) => (await open()).execute({ sql, args });
+const all = async (sql: string, ...args: Args) => (await query(sql, ...args)).rows as unknown as Row[];
+const one = async (sql: string, ...args: Args) => (await all(sql, ...args))[0] as Row | undefined;
+/** Runs a change and returns how many rows it touched. */
+const run = async (sql: string, ...args: Args) => (await query(sql, ...args)).rowsAffected;
 
 const toEntry = (r: Row): Entry => ({
   id: String(r.id), eaten_on: String(r.eaten_on), meal: r.meal as Meal, name: String(r.name),
@@ -103,75 +122,86 @@ const toFood = (r: Row): Food => ({
   cat: 'mine', source: r.source as Food['source'],
 });
 
-/** Returns null if the username is taken. The first account takes over anything logged before accounts existed. */
-export function insertUser(username: string, passwordHash: string): User | null {
-  const db = open();
+/**
+ * Returns null if the username or Google account is already taken. The first account takes over anything
+ * logged before accounts existed. Runs as one batch, so it either all happens or none of it does.
+ */
+export async function insertUser(username: string, passwordHash: string, googleSub: string | null = null): Promise<User | null> {
   const id = randomUUID();
-  db.exec('begin immediate');
-  try {
-    const isFirst = !one('select 1 from users limit 1');
-    const added = run(
-      'insert into users (id, username, password_hash) values (?,?,?) on conflict (username) do nothing',
-      id, username, passwordHash,
-    ).changes;
-    if (isFirst) {
-      run('update entries set user_id = ? where user_id is null', id);
-      run('update custom_foods set user_id = ? where user_id is null', id);
-      run(
-        `insert into user_goals (user_id, kcal, protein, carbs, fat, fibre)
-         select ?, kcal, protein, carbs, fat, fibre from goals where id = 1`,
-        id,
-      );
-    }
-    db.exec('commit');
-    return added ? { id, username } : null;
-  } catch (e) {
-    db.exec('rollback');
-    throw e;
-  }
+  const isFirst = '(select count(*) from users) = 1 and exists (select 1 from users where id = ?)';
+  const [added] = await (await open()).batch([
+    {
+      sql: 'insert into users (id, username, password_hash, google_sub) values (?,?,?,?) on conflict do nothing',
+      args: [id, username, passwordHash, googleSub],
+    },
+    { sql: `update entries set user_id = ? where user_id is null and ${isFirst}`, args: [id, id] },
+    { sql: `update custom_foods set user_id = ? where user_id is null and ${isFirst}`, args: [id, id] },
+    {
+      sql: `insert into user_goals (user_id, kcal, protein, carbs, fat, fibre)
+            select ?, kcal, protein, carbs, fat, fibre from goals where id = 1 and ${isFirst}`,
+      args: [id, id],
+    },
+  ], 'write');
+  return added.rowsAffected ? { id, username } : null;
 }
 
-export function findUser(username: string): (User & { password_hash: string }) | null {
-  const r = one('select id, username, password_hash from users where username = ?', username);
+export async function findUser(username: string): Promise<(User & { password_hash: string }) | null> {
+  const r = await one('select id, username, password_hash from users where username = ?', username);
   return r ? { id: String(r.id), username: String(r.username), password_hash: String(r.password_hash) } : null;
 }
 
-export function findGoogleUser(sub: string): User | null {
-  const r = one('select id, username from users where google_sub = ?', sub);
+export async function findGoogleUser(sub: string): Promise<User | null> {
+  const r = await one('select id, username from users where google_sub = ?', sub);
   return r ? { id: String(r.id), username: String(r.username) } : null;
 }
 
 /** Makes an account named after the start of the email address, adding a number if that name is taken. */
-export function insertGoogleUser(sub: string, email: string): User {
+export async function insertGoogleUser(sub: string, email: string): Promise<User> {
   const start = email.split('@')[0].toLowerCase().replace(/[^a-z0-9._-]/g, '').slice(0, 24);
   const base = start.length >= 3 ? start : 'user';
   for (let i = 1; ; i++) {
-    const user = insertUser(i === 1 ? base : `${base}${i}`, '');
-    if (user) {
-      run('update users set google_sub = ? where id = ?', sub, user.id);
-      return user;
-    }
+    const user = await insertUser(i === 1 ? base : `${base}${i}`, '', sub);
+    if (user) return user;
+    const existing = await findGoogleUser(sub); // signed in twice at the same moment
+    if (existing) return existing;
   }
 }
 
 /** False if that Google account belongs to someone else, or this user already has a different one. */
-export function linkGoogle(userId: string, sub: string): boolean {
-  const owner = findGoogleUser(sub);
+export async function linkGoogle(userId: string, sub: string): Promise<boolean> {
+  const owner = await findGoogleUser(sub);
   if (owner) return owner.id === userId;
-  return Number(run('update users set google_sub = ? where id = ? and google_sub is null', sub, userId).changes) === 1;
+  return (await run('update users set google_sub = ? where id = ? and google_sub is null', sub, userId)) === 1;
 }
 
-export function hasGoogle(userId: string): boolean {
-  return one('select 1 from users where id = ? and google_sub is not null', userId) !== undefined;
+export async function hasGoogle(userId: string): Promise<boolean> {
+  return (await one('select 1 from users where id = ? and google_sub is not null', userId)) !== undefined;
 }
 
-export function insertSession(tokenHash: string, userId: string, expiresAt: number) {
-  run('delete from sessions where expires_at <= ?', Date.now());
-  run('insert into sessions (token_hash, user_id, expires_at) values (?,?,?)', tokenHash, userId, expiresAt);
+/** Counts a try and returns the total. Once past the limit, more tries do not make the wait longer. */
+export async function countAttempt(key: string, limit: number, lockMs: number): Promise<number> {
+  const now = Date.now();
+  await run('delete from attempts where until <= ?', now);
+  const r = await one(
+    `insert into attempts (key, count, until) values (?, 1, ?)
+     on conflict (key) do update set count = count + 1, until = case when count >= ? then until else excluded.until end
+     returning count`,
+    key, now + lockMs, limit,
+  );
+  return Number(r?.count);
 }
 
-export function findSessionUser(tokenHash: string): User | null {
-  const r = one(
+export async function clearAttempts(key: string) {
+  await run('delete from attempts where key = ?', key);
+}
+
+export async function insertSession(tokenHash: string, userId: string, expiresAt: number) {
+  await run('delete from sessions where expires_at <= ?', Date.now());
+  await run('insert into sessions (token_hash, user_id, expires_at) values (?,?,?)', tokenHash, userId, expiresAt);
+}
+
+export async function findSessionUser(tokenHash: string): Promise<User | null> {
+  const r = await one(
     `select u.id, u.username from sessions s join users u on u.id = s.user_id
      where s.token_hash = ? and s.expires_at > ?`,
     tokenHash, Date.now(),
@@ -179,36 +209,36 @@ export function findSessionUser(tokenHash: string): User | null {
   return r ? { id: String(r.id), username: String(r.username) } : null;
 }
 
-export function removeSession(tokenHash: string) {
-  run('delete from sessions where token_hash = ?', tokenHash);
+export async function removeSession(tokenHash: string) {
+  await run('delete from sessions where token_hash = ?', tokenHash);
 }
 
-export function listEntries(userId: string, date: string): Entry[] {
-  return all('select * from entries where user_id = ? and eaten_on = ? order by created_at, rowid', userId, date).map(toEntry);
+export async function listEntries(userId: string, date: string): Promise<Entry[]> {
+  return (await all('select * from entries where user_id = ? and eaten_on = ? order by created_at, rowid', userId, date)).map(toEntry);
 }
 
-export function insertEntry(userId: string, e: Omit<Entry, 'id'>): Entry {
+export async function insertEntry(userId: string, e: Omit<Entry, 'id'>): Promise<Entry> {
   const id = randomUUID();
-  run(
+  await run(
     'insert into entries (id, user_id, eaten_on, meal, name, serving, qty, kcal, protein, carbs, fat, fibre) values (?,?,?,?,?,?,?,?,?,?,?,?)',
     id, userId, e.eaten_on, e.meal, e.name, e.serving, e.qty, e.kcal, e.protein, e.carbs, e.fat, e.fibre,
   );
   return { id, ...e };
 }
 
-export function removeEntry(userId: string, id: string) {
-  run('delete from entries where id = ? and user_id = ?', id, userId);
+export async function removeEntry(userId: string, id: string) {
+  await run('delete from entries where id = ? and user_id = ?', id, userId);
 }
 
-export function getGoals(userId: string): Goals {
-  const r = one('select kcal, protein, carbs, fat, fibre from user_goals where user_id = ?', userId);
+export async function getGoals(userId: string): Promise<Goals> {
+  const r = await one('select kcal, protein, carbs, fat, fibre from user_goals where user_id = ?', userId);
   return r
     ? { kcal: Number(r.kcal), protein: Number(r.protein), carbs: Number(r.carbs), fat: Number(r.fat), fibre: Number(r.fibre) }
     : DEFAULT_GOALS;
 }
 
-export function putGoals(userId: string, x: Goals) {
-  run(
+export async function putGoals(userId: string, x: Goals) {
+  await run(
     `insert into user_goals (user_id, kcal, protein, carbs, fat, fibre) values (?,?,?,?,?,?)
      on conflict (user_id) do update set kcal = excluded.kcal, protein = excluded.protein,
        carbs = excluded.carbs, fat = excluded.fat, fibre = excluded.fibre`,
@@ -216,33 +246,33 @@ export function putGoals(userId: string, x: Goals) {
   );
 }
 
-export function listCustomFoods(userId: string): Food[] {
-  return all('select * from custom_foods where user_id = ? order by created_at desc, rowid desc', userId).map(toFood);
+export async function listCustomFoods(userId: string): Promise<Food[]> {
+  return (await all('select * from custom_foods where user_id = ? order by created_at desc, rowid desc', userId)).map(toFood);
 }
 
-export function insertCustomFood(userId: string, f: Nutrition & { name: string; serving: string; source: string }): Food {
+export async function insertCustomFood(userId: string, f: Nutrition & { name: string; serving: string; source: string }): Promise<Food> {
   const id = randomUUID();
-  run(
+  await run(
     'insert into custom_foods (id, user_id, name, serving, kcal, protein, carbs, fat, fibre, source) values (?,?,?,?,?,?,?,?,?,?)',
     id, userId, f.name, f.serving, f.kcal, f.protein, f.carbs, f.fat, f.fibre, f.source,
   );
   return toFood({ id, ...f });
 }
 
-export function removeCustomFood(userId: string, id: string) {
-  run('delete from custom_foods where id = ? and user_id = ?', id, userId);
+export async function removeCustomFood(userId: string, id: string) {
+  await run('delete from custom_foods where id = ? and user_id = ?', id, userId);
 }
 
 export type DayTotal = Nutrition & { eaten_on: string };
 
-export function dailyTotals(userId: string, since: string): DayTotal[] {
-  return all(
+export async function dailyTotals(userId: string, since: string): Promise<DayTotal[]> {
+  return (await all(
     `select eaten_on,
             sum(kcal * qty) as kcal, sum(protein * qty) as protein, sum(carbs * qty) as carbs,
             sum(fat * qty) as fat, sum(fibre * qty) as fibre
      from entries where user_id = ? and eaten_on >= ? group by eaten_on order by eaten_on`,
     userId, since,
-  ).map((r) => ({
+  )).map((r) => ({
     eaten_on: String(r.eaten_on), kcal: Number(r.kcal), protein: Number(r.protein),
     carbs: Number(r.carbs), fat: Number(r.fat), fibre: Number(r.fibre),
   }));

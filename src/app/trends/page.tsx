@@ -10,10 +10,11 @@ export default async function TrendsPage() {
   const user = await requireUser();
   // A little more than 30 days back, so every time zone has the full range.
   const since = shiftDate(toDateStr(new Date()), -33);
+  const [totals, goals] = await Promise.all([dailyTotals(user.id, since), getGoals(user.id)]);
   return (
     <>
       <AppHeader active="trends" username={user.username} />
-      <TrendsView totals={dailyTotals(user.id, since)} goals={getGoals(user.id)} />
+      <TrendsView totals={totals} goals={goals} />
     </>
   );
 }

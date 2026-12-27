@@ -9,11 +9,13 @@ import { createHash, randomBytes } from 'node:crypto';
 export const FLOW_COOKIE = 'food_log_google';
 export const CALLBACK_PATH = '/api/auth/google/callback';
 
-export type Flow = { state: string; nonce: string; verifier: string; link: boolean };
+export type Flow = { state: string; nonce: string; verifier: string; link: boolean; invite: string };
 
 /** The address the visitor is using, or null where Google refuses to work (plain http on anything but localhost). */
 export async function googleOrigin(): Promise<string | null> {
   if (!process.env.GOOGLE_CLIENT_ID || !process.env.GOOGLE_CLIENT_SECRET) return null;
+  // Vercel preview builds get a new address each time, which Google would reject.
+  if (process.env.VERCEL && process.env.VERCEL_ENV !== 'production') return null;
   const h = await headers();
   const host = h.get('host') ?? '';
   const https = h.get('x-forwarded-proto') === 'https';
@@ -21,9 +23,9 @@ export async function googleOrigin(): Promise<string | null> {
   return `${https ? 'https' : 'http'}://${host}`;
 }
 
-export function newFlow(link: boolean): Flow {
+export function newFlow(link: boolean, invite: string): Flow {
   const random = () => randomBytes(32).toString('base64url');
-  return { state: random(), nonce: random(), verifier: random(), link };
+  return { state: random(), nonce: random(), verifier: random(), link, invite };
 }
 
 export function consentUrl(origin: string, flow: Flow) {

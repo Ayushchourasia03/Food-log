@@ -7,7 +7,7 @@ import { GOOGLE_MESSAGES, GoogleButton } from '@/components/GoogleButton';
 export default async function AccountPage({ searchParams }: { searchParams: Promise<{ google?: string }> }) {
   const user = await requireUser();
   const { google } = await searchParams;
-  const connected = hasGoogle(user.id);
+  const connected = await hasGoogle(user.id);
   const available = (await googleOrigin()) !== null;
   const error = GOOGLE_MESSAGES[google ?? ''];
 
