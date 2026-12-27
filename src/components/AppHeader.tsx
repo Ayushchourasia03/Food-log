@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { logOut } from '@/app/auth-actions';
 
-export function AppHeader({ active, username }: { active: 'log' | 'trends' | 'account'; username: string }) {
+export function AppHeader({ active, username }: { active: 'log' | 'trends' | 'account' | 'setup'; username: string }) {
   const tab = (href: string, label: string, on: boolean) => (
     <Link
       href={href}

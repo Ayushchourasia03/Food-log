@@ -4,6 +4,7 @@ import { mkdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { randomUUID } from 'node:crypto';
+import type { Profile } from './plan';
 import { DEFAULT_GOALS, type Entry, type Food, type Goals, type Meal, type Nutrition, type User } from './types';
 
 /**
@@ -42,6 +43,11 @@ const SCHEMA = `
     user_id text not null references users (id) on delete cascade,
     expires_at integer not null
   );
+  create table if not exists profiles (
+    user_id text primary key references users (id) on delete cascade,
+    sex text not null, age real not null, height_cm real not null, weight_kg real not null,
+    activity text not null, aim text not null
+  );
   create table if not exists attempts (
     key text primary key,
     count integer not null,
@@ -76,7 +82,7 @@ async function setUp(db: Client) {
   ], 'write');
 }
 
-const g = globalThis as unknown as { __foodDbV4?: Promise<Client> };
+const g = globalThis as unknown as { __foodDbV5?: Promise<Client> };
 
 async function connect(): Promise<Client> {
   const url = process.env.TURSO_DATABASE_URL;
@@ -99,7 +105,7 @@ async function connect(): Promise<Client> {
 
 function open(): Promise<Client> {
   // A failed connection is forgotten, so the next request tries again.
-  return (g.__foodDbV4 ??= connect().catch((e) => { g.__foodDbV4 = undefined; throw e; }));
+  return (g.__foodDbV5 ??= connect().catch((e) => { g.__foodDbV5 = undefined; throw e; }));
 }
 
 type Row = Record<string, unknown>;
@@ -237,13 +243,38 @@ export async function getGoals(userId: string): Promise<Goals> {
     : DEFAULT_GOALS;
 }
 
-export async function putGoals(userId: string, x: Goals) {
-  await run(
+const PUT_GOALS =
     `insert into user_goals (user_id, kcal, protein, carbs, fat, fibre) values (?,?,?,?,?,?)
      on conflict (user_id) do update set kcal = excluded.kcal, protein = excluded.protein,
-       carbs = excluded.carbs, fat = excluded.fat, fibre = excluded.fibre`,
-    userId, x.kcal, x.protein, x.carbs, x.fat, x.fibre,
-  );
+       carbs = excluded.carbs, fat = excluded.fat, fibre = excluded.fibre`;
+
+export async function putGoals(userId: string, x: Goals) {
+  await run(PUT_GOALS, userId, x.kcal, x.protein, x.carbs, x.fat, x.fibre);
+}
+
+export async function hasGoals(userId: string): Promise<boolean> {
+  return (await one('select 1 from user_goals where user_id = ?', userId)) !== undefined;
+}
+
+export async function getProfile(userId: string): Promise<Profile | null> {
+  const r = await one('select * from profiles where user_id = ?', userId);
+  return r
+    ? {
+        sex: r.sex as Profile['sex'], age: Number(r.age), heightCm: Number(r.height_cm), weightKg: Number(r.weight_kg),
+        activity: r.activity as Profile['activity'], aim: r.aim as Profile['aim'],
+      }
+    : null;
+}
+
+/** Saves the measurements and the targets that came from them together. */
+export async function putProfile(userId: string, p: Profile, x: Goals) {
+  await (await open()).batch([
+    {
+      sql: `insert or replace into profiles (user_id, sex, age, height_cm, weight_kg, activity, aim) values (?,?,?,?,?,?,?)`,
+      args: [userId, p.sex, p.age, p.heightCm, p.weightKg, p.activity, p.aim],
+    },
+    { sql: PUT_GOALS, args: [userId, x.kcal, x.protein, x.carbs, x.fat, x.fibre] },
+  ], 'write');
 }
 
 export async function listCustomFoods(userId: string): Promise<Food[]> {

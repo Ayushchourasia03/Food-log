@@ -1,6 +1,7 @@
+import { redirect } from 'next/navigation';
 import { requireUser } from '@/lib/auth';
 import { isDateStr } from '@/lib/dates';
-import { getGoals, listCustomFoods, listEntries } from '@/lib/db';
+import { getGoals, hasGoals, listCustomFoods, listEntries } from '@/lib/db';
 import { AppHeader } from '@/components/AppHeader';
 import { TodayRedirect } from '@/components/TodayRedirect';
 import { Tracker } from '@/components/Tracker';
@@ -10,6 +11,7 @@ export const dynamic = 'force-dynamic';
 export default async function LogPage({ searchParams }: { searchParams: Promise<{ date?: string }> }) {
   const user = await requireUser();
   const { date } = await searchParams;
+  if (!(await hasGoals(user.id))) redirect('/setup'); // first visit: ask before showing the log
 
   if (!isDateStr(date)) {
     return (

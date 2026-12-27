@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 import { saveGoals } from '@/app/actions';
 import type { Goals } from '@/lib/types';
@@ -25,7 +26,9 @@ export function GoalsForm({ goals, onSaved }: { goals: Goals; onSaved: (g: Goals
   return (
     <details className="card">
       <summary className="cursor-pointer font-display text-base font-semibold">Daily targets</summary>
-      <p className="mt-2 text-[13px] text-muted">These are starter numbers. Change them to match your own plan.</p>
+      <p className="mt-2 text-[13px] text-muted">Change any number here, or{' '}
+        <Link href="/setup" className="underline">work them out from your height and weight</Link>.
+      </p>
       <div className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(110px,1fr))] gap-2.5">
         {FIELDS.map(([k, label]) => (
           <div key={k} className="flex min-w-0 flex-col gap-1">

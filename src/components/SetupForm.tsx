@@ -1,0 +1,96 @@
+'use client';
+
+import Link from 'next/link';
+import { useState, useTransition } from 'react';
+import { saveProfile, skipSetup } from '@/app/setup-actions';
+import { ACTIVITY, AIMS, planTargets, type Profile } from '@/lib/plan';
+
+export function SetupForm({ saved, firstTime }: { saved: Profile | null; firstTime: boolean }) {
+  const [sex, setSex] = useState<string>(saved?.sex ?? '');
+  const [age, setAge] = useState(saved ? String(saved.age) : '');
+  const [weight, setWeight] = useState(saved ? String(saved.weightKg) : '');
+  const [unit, setUnit] = useState<'cm' | 'ft'>('cm');
+  const [cm, setCm] = useState(saved ? String(saved.heightCm) : '');
+  const [ft, setFt] = useState('');
+  const [inch, setInch] = useState('');
+  const [activity, setActivity] = useState<string>(saved?.activity ?? '');
+  const [aim, setAim] = useState<string>(saved?.aim ?? '');
+  const [error, setError] = useState('');
+  const [pending, start] = useTransition();
+
+  const heightCm = unit === 'cm' ? Number(cm) : ft ? Math.round((Number(ft) * 12 + Number(inch)) * 2.54) : 0;
+  const profile = { sex, age: Number(age), heightCm, weightKg: Number(weight), activity, aim } as Profile;
+  const complete = sex && age && weight && (unit === 'cm' ? cm : ft) && activity && aim;
+  const plan = complete ? planTargets(profile) : null;
+
+  const label = 'text-[13px] text-muted';
+  const field = (id: string, text: string, value: string, set: (v: string) => void) => (
+    <div className="flex min-w-0 flex-1 flex-col gap-1">
+      <label htmlFor={id} className={label}>{text}</label>
+      <input id={id} type="number" inputMode="decimal" step="any" min={0} className="field-input" value={value} onChange={(e) => set(e.target.value)} />
+    </div>
+  );
+  const select = (id: string, text: string, value: string, set: (v: string) => void, options: [string, string][]) => (
+    <div className="flex min-w-0 flex-col gap-1">
+      <label htmlFor={id} className={label}>{text}</label>
+      <select id={id} className="field-input" value={value} onChange={(e) => set(e.target.value)}>
+        <option value="" disabled>Choose…</option>
+        {options.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+      </select>
+    </div>
+  );
+
+  return (
+    <section className="card flex flex-col gap-3.5" aria-labelledby="setup-h">
+      <div>
+        <h2 id="setup-h" className="font-display text-lg font-semibold">Set your daily targets</h2>
+        <p className={`mt-1 ${label}`}>Answer a few questions and we will suggest calories and nutrients for you.</p>
+      </div>
+
+      {select('sex', 'Sex (used to estimate calories)', sex, setSex, [['female', 'Female'], ['male', 'Male']])}
+      <div className="flex gap-2.5">
+        {field('age', 'Age (years)', age, setAge)}
+        {field('weight', 'Weight (kg)', weight, setWeight)}
+      </div>
+      <div className="flex items-end gap-2.5">
+        {unit === 'cm'
+          ? field('cm', 'Height (cm)', cm, setCm)
+          : <>{field('ft', 'Height (feet)', ft, setFt)}{field('inch', 'Inches', inch, setInch)}</>}
+        <button type="button" className="btn-ghost shrink-0" onClick={() => setUnit(unit === 'cm' ? 'ft' : 'cm')}>
+          {unit === 'cm' ? 'Use feet' : 'Use cm'}
+        </button>
+      </div>
+      {select('activity', 'How active are you?', activity, setActivity, Object.entries(ACTIVITY).map(([v, a]) => [v, a.label]))}
+      {select('aim', 'What do you want to do?', aim, setAim, Object.entries(AIMS))}
+
+      {plan && !plan.ok && <p role="alert" className="text-[13px] text-danger">{plan.error}</p>}
+      {plan?.ok && (
+        <div className="rounded-xl border border-line bg-surface2 p-3" aria-live="polite">
+          <p className="font-display text-2xl font-bold">{plan.goals.kcal.toLocaleString('en-IN')} kcal a day</p>
+          <p className="mt-1">
+            Protein {plan.goals.protein} g · Carbs {plan.goals.carbs} g · Fat {plan.goals.fat} g · Fibre {plan.goals.fibre} g
+          </p>
+          <p className={`mt-1 ${label}`}>
+            You use about {plan.maintenance.toLocaleString('en-IN')} kcal a day. Your BMI is {plan.bmi}.
+          </p>
+          {plan.notes.map((n) => <p key={n} className={`mt-1 ${label}`}>{n}</p>)}
+        </div>
+      )}
+      <p className={label}>
+        This is an estimate, not medical advice. If you are pregnant, breastfeeding or have a health condition, ask a
+        doctor before following it. You can change the numbers any time under Daily targets.
+      </p>
+      {error && <p role="alert" className="text-[13px] text-danger">{error}</p>}
+
+      <button
+        type="button" className="btn-primary" disabled={!plan?.ok || pending}
+        onClick={() => start(async () => { const res = await saveProfile(profile); if (res?.error) setError(res.error); })}
+      >
+        {pending ? 'Please wait…' : 'Use these targets'}
+      </button>
+      {firstTime
+        ? <button type="button" className="link-btn self-center" disabled={pending} onClick={() => start(() => skipSetup())}>Skip for now</button>
+        : <Link href="/log" className="link-btn self-center">Cancel</Link>}
+    </section>
+  );
+}

@@ -52,6 +52,12 @@ Forgotten passwords are reset with `npm run reset-password -- USERNAME`.
 
 The first account created takes over any food logged before accounts were added.
 
+## Daily targets
+
+The first time someone logs in, the app asks their sex, age, weight, height, activity and aim, then suggests
+calories, protein, carbs, fat and fibre. They can skip it, redo it later or edit any number under **Daily targets**.
+The answers are saved with their account. The numbers are estimates for adults, not medical advice.
+
 ## Google sign-in
 
 Free. Set it up once:
@@ -106,6 +112,7 @@ npm start
 - `src/app/actions.ts` saving and deleting (server actions).
 - `src/lib/auth.ts` passwords and login sessions. `src/app/auth-actions.ts` log in, sign up, log out.
 - `src/lib/google.ts` Google sign-in.
+- `src/lib/plan.ts` how suggested targets are worked out.
 - `src/lib/off.ts` Open Food Facts lookups.
 - `src/app/log`, `src/app/trends` the two pages.
 

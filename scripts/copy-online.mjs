@@ -13,11 +13,12 @@ if (existing.has('users') && (await online.execute('select 1 from users limit 1'
 }
 
 // Logins (sessions) are left out on purpose: everyone logs in again on the new site.
-const TABLES = ['users', 'goals', 'user_goals', 'custom_foods', 'entries'];
+const TABLES = ['users', 'goals', 'user_goals', 'profiles', 'custom_foods', 'entries'];
 const schema = local.prepare("select name, sql from sqlite_master where sql is not null and name not like 'sqlite_%' order by type desc").all()
   .filter((s) => !existing.has(s.name)).map((s) => s.sql);
 const inserts = [];
 for (const table of TABLES) {
+  if (!local.prepare('select 1 from sqlite_master where name = ?').get(table)) continue; // older local file
   const rows = local.prepare(`select * from ${table} order by rowid`).all();
   for (const row of rows) {
     const cols = Object.keys(row);
