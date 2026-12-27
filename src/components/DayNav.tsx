@@ -10,7 +10,7 @@ const Chevron = ({ dir }: { dir: 'left' | 'right' }) => (
   </svg>
 );
 
-export function DayNav({ date }: { date: string }) {
+export function DayNav({ date, base = '/log' }: { date: string; base?: string }) {
   const [today, setToday] = useState<string | null>(null);
   useEffect(() => setToday(toDateStr(new Date())), []);
 
@@ -21,17 +21,17 @@ export function DayNav({ date }: { date: string }) {
 
   return (
     <div className="flex items-center gap-2">
-      <Link href={`/log?date=${shiftDate(date, -1)}`} className={box} aria-label="Previous day"><Chevron dir="left" /></Link>
+      <Link href={`${base}?date=${shiftDate(date, -1)}`} className={box} aria-label="Previous day"><Chevron dir="left" /></Link>
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2.5 font-medium">
         <span>{isToday ? `Today, ${label.replace(/^[A-Za-z]+,?\s*/, '')}` : label}</span>
         {today && !isToday && (
-          <Link href={`/log?date=${today}`} className="rounded-full border border-line bg-surface2 px-3 py-0.5 text-[13px] font-normal">
+          <Link href={`${base}?date=${today}`} className="rounded-full border border-line bg-surface2 px-3 py-0.5 text-[13px] font-normal">
             Back to today
           </Link>
         )}
       </div>
       {canNext ? (
-        <Link href={`/log?date=${shiftDate(date, 1)}`} className={box} aria-label="Next day"><Chevron dir="right" /></Link>
+        <Link href={`${base}?date=${shiftDate(date, 1)}`} className={box} aria-label="Next day"><Chevron dir="right" /></Link>
       ) : (
         <span className={`${box} opacity-40`} aria-hidden><Chevron dir="right" /></span>
       )}

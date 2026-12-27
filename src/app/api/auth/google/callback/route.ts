@@ -31,7 +31,7 @@ export async function GET(req: NextRequest) {
     // Matched only by Google id. Matching on username or email would let someone into another person's log.
     const user = (await db.findGoogleUser(sub)) ?? (await db.insertGoogleUser(sub, email));
     await startSession(user.id);
-    return go('/log');
+    return go('/home');
   } catch (e) {
     console.error('Google sign-in failed:', e instanceof Error ? e.message : e);
     return go(`${back}?google=failed`);

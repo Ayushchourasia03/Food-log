@@ -103,7 +103,7 @@ export function SetupForm({ saved, firstTime }: { saved: Profile | null; firstTi
       </button>
       {firstTime
         ? <button type="button" className="link-btn self-center" disabled={pending} onClick={() => start(() => skipSetup())}>Skip for now</button>
-        : <Link href="/log" className="link-btn self-center">Cancel</Link>}
+        : <Link href="/account" className="link-btn self-center">Cancel</Link>}
     </section>
   );
 }

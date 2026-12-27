@@ -5,7 +5,7 @@ import { g1, kc } from '@/lib/nutrition';
 import { MEALS, type Food, type Meal } from '@/lib/types';
 import { MACROS } from './Summary';
 
-const mealNow = (): Meal => {
+export const mealNow = (): Meal => {
   const h = new Date().getHours();
   return h < 11 ? 'Breakfast' : h < 16 ? 'Lunch' : h < 19 ? 'Snacks' : 'Dinner';
 };

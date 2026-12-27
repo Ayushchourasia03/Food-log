@@ -11,7 +11,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
 
   return (
     <div className="mx-auto flex w-full max-w-sm flex-col gap-5 pt-6">
-      <h1 className="font-display text-2xl font-bold tracking-tight">Daily food log</h1>
+      <h1 className="font-display text-2xl font-bold tracking-tight">Daily health log</h1>
       <form action={action} className="card flex flex-col gap-3.5">
         <h2 className="font-display text-lg font-semibold">{isNew ? 'Create account' : 'Log in'}</h2>
         <div className="flex flex-col gap-1">

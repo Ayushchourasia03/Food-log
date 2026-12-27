@@ -5,6 +5,7 @@ import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import type { Profile } from './plan';
+import type { Day, SavedMeal, Weight, Workout, WorkoutKind } from './health';
 import { DEFAULT_GOALS, type Entry, type Food, type Goals, type Meal, type Nutrition, type User } from './types';
 
 /**
@@ -48,6 +49,23 @@ const SCHEMA = `
     sex text not null, age real not null, height_cm real not null, weight_kg real not null,
     activity text not null, aim text not null, target_kg real, months real
   );
+  create table if not exists days (
+    user_id text not null references users (id) on delete cascade, day text not null,
+    water integer not null default 0, sleep real not null default 0, steps integer not null default 0,
+    primary key (user_id, day)
+  );
+  create table if not exists weights (
+    user_id text not null references users (id) on delete cascade, day text not null, kg real not null,
+    primary key (user_id, day)
+  );
+  create table if not exists workouts (
+    id text primary key, user_id text not null references users (id) on delete cascade,
+    day text not null, kind text not null, minutes integer not null, kcal real not null
+  );
+  create table if not exists saved_meals (
+    id text primary key, user_id text not null references users (id) on delete cascade,
+    name text not null, items text not null
+  );
   create table if not exists attempts (
     key text primary key,
     count integer not null,
@@ -84,7 +102,7 @@ async function setUp(db: Client) {
   ], 'write');
 }
 
-const g = globalThis as unknown as { __foodDbV6?: Promise<Client> };
+const g = globalThis as unknown as { __foodDbV7?: Promise<Client> };
 
 async function connect(): Promise<Client> {
   const url = process.env.TURSO_DATABASE_URL;
@@ -107,7 +125,7 @@ async function connect(): Promise<Client> {
 
 function open(): Promise<Client> {
   // A failed connection is forgotten, so the next request tries again.
-  return (g.__foodDbV6 ??= connect().catch((e) => { g.__foodDbV6 = undefined; throw e; }));
+  return (g.__foodDbV7 ??= connect().catch((e) => { g.__foodDbV7 = undefined; throw e; }));
 }
 
 type Row = Record<string, unknown>;
@@ -317,4 +335,83 @@ export async function dailyTotals(userId: string, since: string): Promise<DayTot
     eaten_on: String(r.eaten_on), kcal: Number(r.kcal), protein: Number(r.protein),
     carbs: Number(r.carbs), fat: Number(r.fat), fibre: Number(r.fibre),
   }));
+}
+
+const toDay = (r: Row): Day => ({ day: String(r.day), water: Number(r.water), sleep: Number(r.sleep), steps: Number(r.steps) });
+
+export async function listDays(userId: string, since: string): Promise<Day[]> {
+  return (await all('select * from days where user_id = ? and day >= ? order by day', userId, since)).map(toDay);
+}
+
+/** `field` is checked by the caller against a fixed list, so it is safe to place in the statement. */
+export async function setDay(userId: string, day: string, field: 'water' | 'sleep' | 'steps', value: number) {
+  await run(
+    `insert into days (user_id, day, ${field}) values (?,?,?) on conflict (user_id, day) do update set ${field} = excluded.${field}`,
+    userId, day, value,
+  );
+}
+
+/** Newest first. */
+export async function listWeights(userId: string, limit: number): Promise<Weight[]> {
+  return (await all('select day, kg from weights where user_id = ? order by day desc limit ?', userId, limit))
+    .map((r) => ({ day: String(r.day), kg: Number(r.kg) }));
+}
+
+export async function putWeight(userId: string, day: string, kg: number) {
+  await run('insert or replace into weights (user_id, day, kg) values (?,?,?)', userId, day, kg);
+}
+
+export async function removeWeight(userId: string, day: string) {
+  await run('delete from weights where user_id = ? and day = ?', userId, day);
+}
+
+export async function listWorkouts(userId: string, since: string): Promise<Workout[]> {
+  return (await all('select * from workouts where user_id = ? and day >= ? order by day, rowid', userId, since)).map((r) => ({
+    id: String(r.id), day: String(r.day), kind: r.kind as WorkoutKind, minutes: Number(r.minutes), kcal: Number(r.kcal),
+  }));
+}
+
+export async function insertWorkout(userId: string, w: Omit<Workout, 'id'>): Promise<Workout> {
+  const id = randomUUID();
+  await run('insert into workouts (id, user_id, day, kind, minutes, kcal) values (?,?,?,?,?,?)', id, userId, w.day, w.kind, w.minutes, w.kcal);
+  return { id, ...w };
+}
+
+export async function removeWorkout(userId: string, id: string) {
+  await run('delete from workouts where id = ? and user_id = ?', id, userId);
+}
+
+export async function insertEntries(userId: string, list: Omit<Entry, 'id'>[]): Promise<Entry[]> {
+  const rows = list.map((e) => ({ ...e, id: randomUUID() }));
+  await (await open()).batch(rows.map((e) => ({
+    sql: 'insert into entries (id, user_id, eaten_on, meal, name, serving, qty, kcal, protein, carbs, fat, fibre) values (?,?,?,?,?,?,?,?,?,?,?,?)',
+    args: [e.id, userId, e.eaten_on, e.meal, e.name, e.serving, e.qty, e.kcal, e.protein, e.carbs, e.fat, e.fibre],
+  })), 'write');
+  return rows;
+}
+
+type MealItem = Omit<Entry, 'id' | 'eaten_on' | 'meal'>;
+
+export async function insertMeal(userId: string, name: string, entries: Entry[]) {
+  const items: MealItem[] = entries.map(({ name, serving, qty, kcal, protein, carbs, fat, fibre }) => ({ name, serving, qty, kcal, protein, carbs, fat, fibre }));
+  await run('insert into saved_meals (id, user_id, name, items) values (?,?,?,?)', randomUUID(), userId, name, JSON.stringify(items));
+}
+
+export async function listMeals(userId: string): Promise<SavedMeal[]> {
+  return (await all('select id, name, items from saved_meals where user_id = ? order by rowid desc', userId)).map((r) => {
+    const items = JSON.parse(String(r.items)) as MealItem[];
+    return {
+      id: String(r.id), name: String(r.name), count: items.length,
+      kcal: items.reduce((t, i) => t + i.kcal * i.qty, 0), protein: items.reduce((t, i) => t + i.protein * i.qty, 0),
+    };
+  });
+}
+
+export async function mealItems(userId: string, id: string): Promise<MealItem[] | null> {
+  const r = await one('select items from saved_meals where id = ? and user_id = ?', id, userId);
+  return r ? (JSON.parse(String(r.items)) as MealItem[]) : null;
+}
+
+export async function removeMeal(userId: string, id: string) {
+  await run('delete from saved_meals where id = ? and user_id = ?', id, userId);
 }

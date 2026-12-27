@@ -24,7 +24,7 @@ export async function logIn(_prev: AuthState, form: FormData): Promise<AuthState
   }
   await auth.clearLogins(username);
   await auth.startSession(user.id);
-  redirect('/log');
+  redirect('/home');
 }
 
 export async function signUp(_prev: AuthState, form: FormData): Promise<AuthState> {
@@ -41,7 +41,7 @@ export async function signUp(_prev: AuthState, form: FormData): Promise<AuthStat
   const user = await db.insertUser(username, await auth.hashPassword(password));
   if (!user) return { error: 'That username is taken.', username };
   await auth.startSession(user.id);
-  redirect('/log');
+  redirect('/home');
 }
 
 export async function logOut() {

@@ -1,4 +1,4 @@
-# Daily food log
+# Daily health log
 
 Log what you eat and see calories, protein, carbs, fat and fibre add up through the day.
 Includes about 260 Indian and everyday foods, barcode lookup, online search for packaged foods,
@@ -52,10 +52,21 @@ Forgotten passwords are reset with `npm run reset-password -- USERNAME`.
 
 The first account created takes over any food logged before accounts were added.
 
+## Pages
+
+- **Home**: today at a glance, your streak, quick water, and food ideas that fit what is left (with a veg only switch).
+- **Food**: log meals, save a meal to add again in one tap, or copy the day before.
+- **Track**: water, sleep, steps, weight with a chart, and workouts with estimated calories.
+- **Report**: the last 7 days, and food trends for 7 or 30 days.
+- **Profile** (top right): your details, goal, targets and log out.
+
+Steps and sleep are typed in by hand: a website cannot read them from your phone.
+To open it like an app, use **Add to Home screen** in your phone browser.
+
 ## Daily targets
 
 The first time someone logs in, the app asks their sex, age, weight, height, activity and aim, then suggests
-calories, protein, carbs, fat and fibre (protein includes an extra 30 g). The **Profile** tab shows these details. Aims are lose weight, build muscle (more protein, less fat), gain weight, or
+calories, protein, carbs, fat and fibre (protein includes an extra 30 g). The **Profile** page shows these details. Aims are lose weight, build muscle (more protein, less fat), gain weight, or
 stay the same. For the first three they give a target weight and a number of months, and the calories follow from
 that, limited to a safe weekly pace. They can skip it, redo it later or edit any number under **Daily targets**.
 The answers are saved with their account. The numbers are estimates for adults, not medical advice.
@@ -115,6 +126,7 @@ npm start
 - `src/lib/auth.ts` passwords and login sessions. `src/app/auth-actions.ts` log in, sign up, log out.
 - `src/lib/google.ts` Google sign-in.
 - `src/lib/plan.ts` how suggested targets are worked out.
+- `src/lib/health.ts` workouts, water goal, streak and food ideas. `src/app/health-actions.ts` saves them.
 - `src/lib/off.ts` Open Food Facts lookups.
 - `src/app/log`, `src/app/trends` the two pages.
 

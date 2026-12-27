@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation';
 import { requireUser } from '@/lib/auth';
 import { isDateStr } from '@/lib/dates';
-import { getGoals, hasGoals, listCustomFoods, listEntries } from '@/lib/db';
+import { getGoals, hasGoals, listCustomFoods, listEntries, listMeals } from '@/lib/db';
 import { AppHeader } from '@/components/AppHeader';
 import { TodayRedirect } from '@/components/TodayRedirect';
 import { Tracker } from '@/components/Tracker';
@@ -16,19 +16,21 @@ export default async function LogPage({ searchParams }: { searchParams: Promise<
   if (!isDateStr(date)) {
     return (
       <>
-        <AppHeader active="log" />
+        <AppHeader active="food" />
         <TodayRedirect />
       </>
     );
   }
 
-  const [entries, goals, custom] = await Promise.all([listEntries(user.id, date), getGoals(user.id), listCustomFoods(user.id)]);
+  const [entries, goals, custom, meals] = await Promise.all([
+    listEntries(user.id, date), getGoals(user.id), listCustomFoods(user.id), listMeals(user.id),
+  ]);
   return (
     <>
-      <AppHeader active="log" />
+      <AppHeader active="food" />
       <Tracker
         key={date} date={date} initialEntries={entries} initialGoals={goals}
-        initialCustom={custom}
+        initialCustom={custom} savedMeals={meals}
       />
     </>
   );

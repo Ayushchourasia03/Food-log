@@ -7,13 +7,15 @@ import { DayNav } from './DayNav';
 import { FoodPicker } from './FoodPicker';
 import { GoalsForm } from './GoalsForm';
 import { MealLog } from './MealLog';
+import { RepeatMeals } from './RepeatMeals';
+import type { SavedMeal } from '@/lib/health';
 import { ServingForm } from './ServingForm';
 import { Summary } from './Summary';
 
 export function Tracker({
-  date, initialEntries, initialGoals, initialCustom,
+  date, initialEntries, initialGoals, initialCustom, savedMeals,
 }: {
-  date: string; initialEntries: Entry[]; initialGoals: Goals; initialCustom: Food[];
+  date: string; initialEntries: Entry[]; initialGoals: Goals; initialCustom: Food[]; savedMeals: SavedMeal[];
 }) {
   const [entries, setEntries] = useState(initialEntries);
   const [goals, setGoals] = useState(initialGoals);
@@ -96,6 +98,8 @@ export function Tracker({
         <h2 id="log-h" className="sr-only">Food eaten</h2>
         <MealLog entries={entries} onRemove={handleRemove} />
       </section>
+
+      <RepeatMeals date={date} entries={entries} saved={savedMeals} onAdded={(added) => setEntries((e) => [...e, ...added])} />
 
       <GoalsForm goals={goals} onSaved={setGoals} />
       <p className="text-[13px] text-muted">
