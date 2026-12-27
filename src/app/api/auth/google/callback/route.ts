@@ -1,6 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { getUser, startSession } from '@/lib/auth';
-import { inviteOk } from '@/lib/invite';
 import * as db from '@/lib/db';
 import { fetchIdentity, FLOW_COOKIE, googleOrigin, type Flow } from '@/lib/google';
 
@@ -30,11 +29,7 @@ export async function GET(req: NextRequest) {
       return go(`/account?google=${(await db.linkGoogle(user.id, sub)) ? 'connected' : 'taken'}`);
     }
     // Matched only by Google id. Matching on username or email would let someone into another person's log.
-    let user = await db.findGoogleUser(sub);
-    if (!user) {
-      if (!inviteOk(flow.invite ?? '')) return go('/signup?google=invite');
-      user = await db.insertGoogleUser(sub, email);
-    }
+    const user = (await db.findGoogleUser(sub)) ?? (await db.insertGoogleUser(sub, email));
     await startSession(user.id);
     return go('/log');
   } catch (e) {

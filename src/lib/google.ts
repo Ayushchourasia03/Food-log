@@ -9,7 +9,7 @@ import { createHash, randomBytes } from 'node:crypto';
 export const FLOW_COOKIE = 'food_log_google';
 export const CALLBACK_PATH = '/api/auth/google/callback';
 
-export type Flow = { state: string; nonce: string; verifier: string; link: boolean; invite: string };
+export type Flow = { state: string; nonce: string; verifier: string; link: boolean };
 
 /** The address the visitor is using, or null where Google refuses to work (plain http on anything but localhost). */
 export async function googleOrigin(): Promise<string | null> {
@@ -23,9 +23,9 @@ export async function googleOrigin(): Promise<string | null> {
   return `${https ? 'https' : 'http'}://${host}`;
 }
 
-export function newFlow(link: boolean, invite: string): Flow {
+export function newFlow(link: boolean): Flow {
   const random = () => randomBytes(32).toString('base64url');
-  return { state: random(), nonce: random(), verifier: random(), link, invite };
+  return { state: random(), nonce: random(), verifier: random(), link };
 }
 
 export function consentUrl(origin: string, flow: Flow) {

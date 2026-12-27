@@ -42,23 +42,19 @@ Your log is one file: `data/food-log.db`, created the first time you open the ap
 Copy that file to back it up. Install the **SQLite Viewer** extension in VS Code to look inside it.
 Set `FOOD_LOG_DB=/path/to/file.db` to keep it somewhere else.
 
-## Accounts
+## Logging in
 
-The first time you open the app, choose **Create an account**. Each person has their own log, foods and targets.
-If you logged food before accounts were added, the first account created takes it over, so create yours first.
+With Google set up (see below), the login page is one **Continue with Google** button. The first time someone
+uses it, they get their own food log. Nobody can see anyone else's.
 
-Anyone who can open the app can create an account. Passwords are stored only as salted hashes in `data/food-log.db`,
-but the food entries in that file are not encrypted, so whoever has the file can read them.
+Without Google keys, or on a Wi-Fi address where Google does not work, the app uses usernames and passwords.
+Forgotten passwords are reset with `npm run reset-password -- USERNAME`.
 
-There is no reset email. If someone forgets their password, run this in the project folder:
-
-```
-npm run reset-password -- USERNAME
-```
+The first account created takes over any food logged before accounts were added.
 
 ## Google sign-in
 
-Optional and free. It adds a **Continue with Google** button next to the password login. Set it up once:
+Free. Set it up once:
 
 1. Open https://console.developers.google.com/auth/clients and sign in. Create a project if it asks, and
    register the app: any name, your email, and **External** as the audience.
@@ -69,11 +65,7 @@ Optional and free. It adds a **Continue with Google** button next to the passwor
 
 The app asks Google only for your ID and email address, and uses the email just to suggest a username.
 
-If you already have a password login, log in with it first, click your username, then **Connect Google**.
-Using **Continue with Google** straight away makes a new, separate food log.
-
-Google does not allow Wi-Fi addresses such as `http://192.168.1.5:3000`, so the button is hidden there.
-People on phones use a username and password. To give a Google user a password, run the reset command above.
+Google does not allow Wi-Fi addresses such as `http://192.168.1.5:3000`, so use the hosted site on phones.
 
 ## Hosting it online
 
@@ -87,12 +79,11 @@ Vercel's free plan is meant for personal use.
    ```
 2. To bring your existing accounts and logs along, run `npm run copy-online` before anyone uses the new site.
 3. Import the GitHub repository at https://vercel.com/new and set these environment variables:
-   `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `INVITE_CODE`.
-   New people must type the invite code to create an account, so make it long and hard to guess.
+   `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
 4. In your Google client, add `https://YOUR-SITE.vercel.app/api/auth/google/callback` as another redirect URI.
 
 The app on your computer keeps using its own file, so the two do not share new entries.
-To reset a password on the hosted site, run `npm run reset-password -- USERNAME --online`.
+Anyone with a Google account who has the address can start their own food log there.
 
 ## Using it on your phone
 
@@ -114,7 +105,6 @@ npm start
 - `src/lib/db.ts` the SQLite tables and queries.
 - `src/app/actions.ts` saving and deleting (server actions).
 - `src/lib/auth.ts` passwords and login sessions. `src/app/auth-actions.ts` log in, sign up, log out.
-- `src/lib/invite.ts` who may create an account.
 - `src/lib/google.ts` Google sign-in.
 - `src/lib/off.ts` Open Food Facts lookups.
 - `src/app/log`, `src/app/trends` the two pages.

@@ -4,7 +4,6 @@ import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import * as db from './db';
-import { inviteNeeded, inviteOk } from './invite';
 import type { User } from './types';
 
 /**
@@ -64,23 +63,12 @@ export async function requireUser(): Promise<User> {
 }
 
 /**
- * Slows guessing: 10 wrong tries lock that username (or, for invite codes, that visitor) for 15 minutes.
- * Call before checking, so many guesses sent at once cannot slip past. Clear it when the guess is right.
+ * Slows guessing: 10 wrong tries lock that username for 15 minutes. Call before checking the password, so many
+ * guesses sent at once cannot slip past. Clear it when the password is right.
  */
 const MAX_TRIES = 10;
 const LOCK_MS = 15 * 60_000;
-const inviteKey = async () => `invite:${(await headers()).get('x-forwarded-for')?.split(',')[0].trim() ?? 'local'}`;
 
 export const tooManyLogins = async (username: string) =>
   (await db.countAttempt(`login:${username}`, MAX_TRIES, LOCK_MS)) > MAX_TRIES;
 export const clearLogins = (username: string) => db.clearAttempts(`login:${username}`);
-
-/** Checks an invite code. Returns what to tell the person if it is not accepted, or null if it is fine. */
-export async function inviteProblem(code: string): Promise<string | null> {
-  if (!inviteNeeded()) return null;
-  const key = await inviteKey();
-  if ((await db.countAttempt(key, MAX_TRIES, LOCK_MS)) > MAX_TRIES) return 'Too many wrong tries. Wait 15 minutes, then try again.';
-  if (!inviteOk(code)) return 'That invite code is not right.';
-  await db.clearAttempts(key);
-  return null;
-}

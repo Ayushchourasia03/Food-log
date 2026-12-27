@@ -2,12 +2,10 @@
 
 import Link from 'next/link';
 import { useActionState } from 'react';
-import { GOOGLE_MESSAGES, GoogleButton } from './GoogleButton';
 import { logIn, signUp } from '@/app/auth-actions';
 
-export function AuthForm({ mode, google, googleResult, invite = false }: {
-  mode: 'login' | 'signup'; google: boolean; invite?: boolean; googleResult?: string;
-}) {
+/** Username and password. Only used where Google sign-in is not available, such as a copy without Google keys. */
+export function AuthForm({ mode }: { mode: 'login' | 'signup' }) {
   const isNew = mode === 'signup';
   const [state, action, pending] = useActionState(isNew ? signUp : logIn, null);
 
@@ -16,12 +14,6 @@ export function AuthForm({ mode, google, googleResult, invite = false }: {
       <h1 className="font-display text-2xl font-bold tracking-tight">Daily food log</h1>
       <form action={action} className="card flex flex-col gap-3.5">
         <h2 className="font-display text-lg font-semibold">{isNew ? 'Create account' : 'Log in'}</h2>
-        {invite && (
-          <div className="flex flex-col gap-1">
-            <label htmlFor="invite" className="text-[13px] text-muted">Invite code</label>
-            <input id="invite" name="invite" className="field-input" required maxLength={200} autoComplete="off" autoCapitalize="none" spellCheck={false} />
-          </div>
-        )}
         <div className="flex flex-col gap-1">
           <label htmlFor="username" className="text-[13px] text-muted">Username</label>
           <input
@@ -47,16 +39,10 @@ export function AuthForm({ mode, google, googleResult, invite = false }: {
             />
           </div>
         )}
-        <p role="alert" className="min-h-5 text-[13px] text-danger">{state?.error ?? GOOGLE_MESSAGES[googleResult ?? '']}</p>
+        <p role="alert" className="min-h-5 text-[13px] text-danger">{state?.error}</p>
         <button type="submit" className="btn-primary" disabled={pending}>
           {pending ? 'Please wait…' : isNew ? 'Create account' : 'Log in'}
         </button>
-        {google && (
-          <>
-            <p className="text-center text-[13px] text-muted">or</p>
-            <GoogleButton submit={invite} />
-          </>
-        )}
       </form>
       <p className="text-sm text-muted">
         {isNew ? 'Already have an account? ' : 'New here? '}

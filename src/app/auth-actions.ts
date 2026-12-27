@@ -3,6 +3,7 @@
 import { redirect } from 'next/navigation';
 import * as auth from '@/lib/auth';
 import * as db from '@/lib/db';
+import { googleOrigin } from '@/lib/google';
 
 export type AuthState = { error: string; username: string } | null;
 
@@ -29,14 +30,13 @@ export async function logIn(_prev: AuthState, form: FormData): Promise<AuthState
 export async function signUp(_prev: AuthState, form: FormData): Promise<AuthState> {
   const username = read(form, 'username').trim().toLowerCase();
   const password = read(form, 'password');
+  // Passwords are only the fallback for a private copy without Google. Online, everyone uses Google.
+  if (process.env.VERCEL || (await googleOrigin())) return { error: 'Use Continue with Google instead.', username: '' };
   if (!/^[a-z0-9._-]{3,30}$/.test(username)) {
     return { error: 'Usernames are 3 to 30 letters, numbers, dots, dashes or underscores.', username: username.slice(0, 30) };
   }
   if (password.length < 8 || password.length > 200) return { error: 'Use a password of 8 to 200 characters.', username };
   if (password !== read(form, 'confirm')) return { error: 'The two passwords do not match.', username };
-
-  const problem = await auth.inviteProblem(read(form, 'invite'));
-  if (problem) return { error: problem, username };
 
   const user = await db.insertUser(username, await auth.hashPassword(password));
   if (!user) return { error: 'That username is taken.', username };
