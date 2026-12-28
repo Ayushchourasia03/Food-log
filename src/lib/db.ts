@@ -351,6 +351,16 @@ export async function setDay(userId: string, day: string, field: 'water' | 'slee
   );
 }
 
+/** Adds counted steps to the day's total and returns the new total. */
+export async function addDaySteps(userId: string, day: string, n: number): Promise<number> {
+  const r = await one(
+    `insert into days (user_id, day, steps) values (?,?,?)
+     on conflict (user_id, day) do update set steps = min(steps + excluded.steps, 100000) returning steps`,
+    userId, day, n,
+  );
+  return Number(r?.steps);
+}
+
 /** Newest first. */
 export async function listWeights(userId: string, limit: number): Promise<Weight[]> {
   return (await all('select day, kg from weights where user_id = ? order by day desc limit ?', userId, limit))

@@ -1,11 +1,13 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { addWorkout, deleteWeight, deleteWorkout, saveDay, saveWeight } from '@/app/health-actions';
 import { SLEEP_GOAL, STEP_GOAL, waterGoal, WORKOUTS, type Day, type Weight, type Workout } from '@/lib/health';
 import type { Profile } from '@/lib/plan';
 import { WeightChart } from './WeightChart';
+import { StepCounter } from './StepCounter';
+import { toDateStr } from '@/lib/dates';
 
 export function TrackView({ date, day, initialWeights, initialWorkouts, profile }: {
   date: string; day?: Day; initialWeights: Weight[]; initialWorkouts: Workout[]; profile: Profile | null;
@@ -20,6 +22,9 @@ export function TrackView({ date, day, initialWeights, initialWorkouts, profile 
   const [minutes, setMinutes] = useState('30');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState({ at: '', text: '' });
+
+  const [isToday, setIsToday] = useState(false);
+  useEffect(() => setIsToday(date === toDateStr(new Date())), [date]);
 
   const latest = weights[0];
   const goal = waterGoal(latest?.kg ?? profile?.weightKg);
@@ -48,6 +53,7 @@ export function TrackView({ date, day, initialWeights, initialWorkouts, profile 
 
       <section className="card flex flex-col gap-2" aria-label="Sleep and steps">
         {title('Sleep and steps')}
+        {isToday && <StepCounter date={date} onSaved={(total) => setSteps(String(total))} />}
         {([['sleep', `Hours slept (goal ${SLEEP_GOAL})`, sleep, setSleep], ['steps', `Steps (goal ${STEP_GOAL.toLocaleString('en-IN')})`, steps, setSteps]] as const).map(([field, label, value, set]) => (
           <form key={field} className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); save(field, () => saveDay(date, field, Number(value)), (v) => set(String(v))); }}>
             <div className="flex min-w-0 flex-1 flex-col gap-1">

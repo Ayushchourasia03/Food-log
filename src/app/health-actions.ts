@@ -34,6 +34,13 @@ export async function saveDay(day: string, field: keyof typeof LIMITS, value: nu
   });
 }
 
+export async function addSteps(day: string, n: number) {
+  return act<number>(day, async (userId) => {
+    if (!Number.isInteger(n) || n < 1 || n > 20000) return { ok: false, error: 'That step count is not valid.' };
+    return { ok: true, data: await db.addDaySteps(userId, day, n) };
+  });
+}
+
 export async function saveWeight(day: string, kg: number) {
   return act<number>(day, async (userId) => {
     if (!(kg >= 30 && kg <= 300)) return { ok: false, error: 'Enter your weight, 30 to 300 kg.' };
