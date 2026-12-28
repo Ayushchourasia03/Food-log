@@ -14,7 +14,9 @@ export function BarcodeScan({ onCode, busy }: { onCode: (code: string) => void; 
   const video = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
-    setCanScan(typeof window !== 'undefined' && 'BarcodeDetector' in window && !!navigator.mediaDevices?.getUserMedia);
+    const can = 'BarcodeDetector' in window && !!navigator.mediaDevices?.getUserMedia;
+    setCanScan(can);
+    setScanning(can); // this opens from the Barcode button, so start the camera straight away
   }, []);
 
   useEffect(() => {
@@ -67,11 +69,12 @@ export function BarcodeScan({ onCode, busy }: { onCode: (code: string) => void; 
       >
         <label htmlFor="barcode" className="sr-only">Barcode number</label>
         <input
-          id="barcode" inputMode="numeric" placeholder="Barcode number under the bars" autoComplete="off"
+          id="barcode" inputMode="numeric" placeholder="Barcode number" autoComplete="off"
           className="field-input" value={typed} onChange={(e) => setTyped(e.target.value)}
         />
         <button className="btn-ghost shrink-0" disabled={busy || digits.length < 8}>Look up</button>
       </form>
+      {!canScan && <p className="text-[13px] text-muted">This browser cannot scan with the camera. Type the number printed under the bars.</p>}
       {canScan && (
         <button type="button" className="btn-outline" onClick={() => { setNote(''); setScanning((s) => !s); }}>
           {scanning ? 'Stop camera' : 'Scan with camera'}

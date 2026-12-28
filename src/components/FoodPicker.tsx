@@ -6,7 +6,6 @@ import { FOODS } from '@/lib/foods';
 import { kc } from '@/lib/nutrition';
 import type { Food } from '@/lib/types';
 import { saveCustomFood } from '@/app/actions';
-import { BarcodeScan } from './BarcodeScan';
 import { QuickAdd } from './QuickAdd';
 
 const CATS: [string, string][] = [
@@ -118,8 +117,6 @@ export function FoodPicker({
   const [onlineMsg, setOnlineMsg] = useState('');
   const [loading, setLoading] = useState(false);
   const [adding, setAdding] = useState(false);
-  const [barcodeBusy, setBarcodeBusy] = useState(false);
-  const [barcodeMsg, setBarcodeMsg] = useState('');
 
   const query = q.trim().toLowerCase();
   const list = useMemo(
@@ -152,28 +149,15 @@ export function FoodPicker({
     return () => clearTimeout(timer);
   }, [nothingHere, q, searchOnline]);
 
-  const onCode = useCallback(async (code: string) => {
-    setBarcodeBusy(true); setBarcodeMsg('Looking up…');
-    try {
-      const res = await fetch(`/api/barcode/${code}`);
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error);
-      setBarcodeMsg('');
-      onPick(json.food);
-    } catch (e) {
-      setBarcodeMsg(e instanceof Error && e.message ? e.message : 'Lookup failed.');
-    } finally { setBarcodeBusy(false); }
-  }, [onPick]);
-
   return (
     <div className="flex flex-col gap-3.5">
-      {smart && <QuickAdd onPick={onPick} />}
+      <QuickAdd onPick={onPick} smart={smart} />
 
       <div>
         <label htmlFor="search" className="sr-only">Search foods</label>
         <input
           id="search" type="search" autoComplete="off" className="field-input"
-          placeholder="Search foods, e.g. dal, egg, banana" value={q}
+          placeholder="Or search: dal, egg, banana" value={q}
           onChange={(e) => { setQ(e.target.value); setOnline([]); setOnlineMsg(''); setLoading(false); latest.current = ''; setAdding(false); }}
         />
       </div>
@@ -229,14 +213,6 @@ export function FoodPicker({
           {smart ? 'Enter the numbers myself' : query ? `+ Add “${q.trim().slice(0, 30)}” yourself` : '+ Add your own food'}
         </button>
       )}
-
-      <details className="rounded-xl border border-dashed border-line px-3 py-2.5">
-        <summary className="cursor-pointer font-medium">Scan or type a barcode</summary>
-        <div className="mt-3 flex flex-col gap-2">
-          <BarcodeScan onCode={onCode} busy={barcodeBusy} />
-          {barcodeMsg && <p role="status" className="text-[13px] text-muted">{barcodeMsg}</p>}
-        </div>
-      </details>
 
     </div>
   );

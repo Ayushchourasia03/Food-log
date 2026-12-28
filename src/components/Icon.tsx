@@ -11,6 +11,10 @@ const PATHS = {
   flame: 'M12 3c1 4 6 6 6 11a6 6 0 01-12 0c0-2 1-4 2-5 0 2 1 3 2 3 0-3 1-6 2-9z',
   check: 'M5 13l4 4L19 7',
   plus: 'M12 5v14M5 12h14',
+  mic: 'M12 15a3 3 0 003-3V6a3 3 0 00-6 0v6a3 3 0 003 3zm-7-3a7 7 0 0014 0m-7 7v3',
+  barcode: 'M3 5v14M7 5v14M10 5v14M14 5v14M17 5v14M21 5v14',
+  pen: 'M4 20l1-4L16 5l3 3L8 19zm10-13l3 3',
+  camera: 'M4 8h3l2-3h6l2 3h3v11H4zm8 9a3.5 3.5 0 100-7 3.5 3.5 0 000 7z',
 };
 export type IconName = keyof typeof PATHS;
 

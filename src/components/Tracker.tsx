@@ -70,15 +70,11 @@ export function Tracker({
   return (
     <>
       <DayNav date={date} />
-      <Summary entries={entries} goals={goals} />
-
       <section className="card flex flex-col gap-3.5" aria-labelledby="add-h">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="add-h" className="font-display text-lg font-semibold">Add food</h2>
-          <p role="status" aria-live="polite" className={`min-h-[1.2em] text-[13px] ${note?.error ? 'text-danger' : 'text-accent'}`}>
-            {note?.text}
-          </p>
-        </div>
+        <h2 id="add-h" className="sr-only">Add food</h2>
+        <p role="status" aria-live="polite" className={`text-[13px] font-medium empty:absolute ${note?.error ? 'text-danger' : 'text-accent'}`}>
+          {note?.text}
+        </p>
         <div ref={form}>
           {selected && (
             <ServingForm
@@ -93,6 +89,8 @@ export function Tracker({
           onDeleteCustom={handleDeleteCustom}
         />
       </section>
+
+      <Summary entries={entries} goals={goals} />
 
       <section aria-labelledby="log-h">
         <h2 id="log-h" className="sr-only">Food eaten</h2>

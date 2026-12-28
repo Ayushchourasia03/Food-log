@@ -73,7 +73,8 @@ Home-cooked dishes are usually not there: use **Add it yourself**, and pick a ro
 calories. Saved foods appear under **My foods**.
 
 With a free Gemini key (`GEMINI_API_KEY`, from https://aistudio.google.com/apikey) the Food page gets **Add any
-food**: type the food and how much, and it estimates the nutrition. Set the key in `.env.local`, and on Vercel
+food**: say it, photograph it, or type the food and how much, and it estimates the nutrition. A photo estimate is
+rougher than a typed one. Voice needs a browser with speech recognition, such as Chrome or Safari. Set the key in `.env.local`, and on Vercel
 under Environment Variables, then redeploy. On Google's free tier, the text you send may be used to improve their
 products and may be read by reviewers. Each person can make 50 lookups a day.
 

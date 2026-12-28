@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { Icon } from './Icon';
 import { TabBar } from './TabBar';
 
-const TITLES = { home: 'Today', food: 'Food', track: 'Track', report: 'Report', profile: 'Profile', setup: 'Your goal' };
+const TITLES = { home: 'Today', food: 'Add food', track: 'Track', report: 'Report', profile: 'Profile', setup: 'Your goal' };
 
 export function AppHeader({ active }: { active: keyof typeof TITLES }) {
   return (

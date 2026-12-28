@@ -34,7 +34,7 @@ const BODIES = {
       </div>
     </>
   ),
-  food: <>{summary}<Card><Bone className="h-5 w-24" /><Bone className="h-11" /><Rows n={5} /></Card></>,
+  food: <><Card><Bone className="h-24" /><Bone className="h-11" /><Rows n={5} /></Card>{summary}</>,
   track: <>{[0, 1, 2].map((i) => <Card key={i}><Bone className="h-5 w-28" /><Bone className="h-10 w-40" /><Bone className="h-11" /></Card>)}</>,
   report: <>{list(8)}<Card><Bone className="h-5 w-24" /><Bone className="h-32" /></Card></>,
   profile: <>{list(3)}{list(6)}{list(5)}</>,
