@@ -20,7 +20,7 @@ export function ServingForm({
 }) {
   const [qtyText, setQtyText] = useState('1');
   const [meal, setMeal] = useState<Meal>(mealNow);
-  const unsaved = food.id.startsWith('off-');
+  const unsaved = food.id.startsWith('off-') || food.id.startsWith('ai-');
   const [remember, setRemember] = useState(true);
   const qty = parseFloat(qtyText) > 0 ? parseFloat(qtyText) : 0;
   const step = (d: number) => setQtyText(String(Math.max(0.25, (qty || 1) + d)));

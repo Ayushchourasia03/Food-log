@@ -1,12 +1,13 @@
 'use client';
 
-import { useMemo, useState, useCallback } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Bone } from './Skeleton';
 import { FOODS } from '@/lib/foods';
 import { kc } from '@/lib/nutrition';
 import type { Food } from '@/lib/types';
 import { saveCustomFood } from '@/app/actions';
 import { BarcodeScan } from './BarcodeScan';
+import { QuickAdd } from './QuickAdd';
 
 const CATS: [string, string][] = [
   ['all', 'All'], ['mine', 'My foods'], ['staples', 'Rice and rotis'], ['curries', 'Dal and curries'],
@@ -31,63 +32,81 @@ function FoodRow({ food, onPick, onDelete }: { food: Food; onPick: (f: Food) => 
   );
 }
 
-function CustomFoodForm({ onSaved }: { onSaved: (f: Food) => void }) {
+/** For people who do not know the numbers: rough values for a typical portion, which they can change. */
+const GUESSES = [
+  { label: 'Light snack', kcal: 150, protein: 3, carbs: 20, fat: 6, fibre: 2 },
+  { label: 'Small meal', kcal: 300, protein: 10, carbs: 40, fat: 11, fibre: 4 },
+  { label: 'Full meal', kcal: 550, protein: 20, carbs: 70, fat: 20, fibre: 7 },
+  { label: 'Heavy meal', kcal: 850, protein: 28, carbs: 100, fat: 37, fibre: 9 },
+] as const;
+const NUMBERS = [['kcal', 'Calories'], ['protein', 'Protein (g)'], ['carbs', 'Carbs (g)'], ['fat', 'Fat (g)'], ['fibre', 'Fibre (g)']] as const;
+type Field = (typeof NUMBERS)[number][0];
+const EMPTY: Record<Field, string> = { kcal: '', protein: '', carbs: '', fat: '', fibre: '' };
+
+function CustomFoodForm({ initialName, onSaved }: { initialName: string; onSaved: (f: Food) => void }) {
+  const [name, setName] = useState(initialName);
+  const [serving, setServing] = useState('');
+  const [values, setValues] = useState(EMPTY);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
 
-  async function submit(e: React.FormEvent<HTMLFormElement>) {
+  async function submit(e: React.FormEvent) {
     e.preventDefault();
-    const form = e.currentTarget;
-    const d = new FormData(form);
-    const num = (k: string) => { const v = parseFloat(String(d.get(k) ?? '')); return v >= 0 ? v : 0; };
-    const name = String(d.get('name') ?? '').trim();
-    if (!name) { setErr('Give the food a name.'); return; }
+    const num = (k: Field) => { const v = parseFloat(values[k]); return v >= 0 ? v : 0; };
+    if (!name.trim()) { setErr('Give the food a name.'); return; }
     const protein = num('protein'), carbs = num('carbs'), fat = num('fat'), fibre = num('fibre');
-    const kRaw = parseFloat(String(d.get('kcal') ?? ''));
-    const kcal = kRaw >= 0 ? kRaw : Math.round(protein * 4 + carbs * 4 + fat * 9);
+    const kcal = parseFloat(values.kcal) >= 0 ? num('kcal') : Math.round(protein * 4 + carbs * 4 + fat * 9);
+    if (values.kcal === '' && kcal === 0) { setErr('Enter the calories, or pick a size above.'); return; }
     setBusy(true);
     const res = await saveCustomFood({
-      name, serving: String(d.get('serving') ?? '').trim() || '1 serving', kcal, protein, carbs, fat, fibre, source: 'manual',
-    });
+      name: name.trim().slice(0, 80), serving: serving.trim() || '1 serving', kcal, protein, carbs, fat, fibre, source: 'manual',
+    }).catch(() => ({ ok: false as const, error: 'No connection. Try again.' }));
     setBusy(false);
     if (!res.ok) { setErr(res.error); return; }
-    setErr('');
-    form.reset();
     onSaved(res.data);
   }
 
-  const f = (id: string, label: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
+  const text = (id: string, label: string, value: string, set: (v: string) => void, placeholder?: string) => (
     <div className="flex min-w-0 flex-col gap-1">
       <label htmlFor={`c-${id}`} className="text-[13px] text-muted">{label}</label>
-      <input id={`c-${id}`} name={id} className="field-input" {...props} />
+      <input id={`c-${id}`} className="field-input" autoComplete="off" maxLength={80} placeholder={placeholder} value={value} onChange={(e) => set(e.target.value)} />
     </div>
   );
-  const num = { type: 'number', inputMode: 'decimal' as const, min: 0, step: 'any' };
 
   return (
-    <form onSubmit={submit} noValidate className="mt-3 flex flex-col gap-3">
+    <form onSubmit={submit} noValidate className="flex flex-col gap-3" aria-label="Add your own food">
       <div className="grid gap-2.5 sm:grid-cols-2">
-        {f('name', 'Food name', { type: 'text', autoComplete: 'off' })}
-        {f('serving', 'One serving is', { type: 'text', placeholder: 'e.g. 1 bowl (200 g)', autoComplete: 'off' })}
+        {text('name', 'Food name', name, setName)}
+        {text('serving', 'One serving is (optional)', serving, setServing, 'e.g. 1 bowl')}
+      </div>
+      <div>
+        <p className="text-[13px] text-muted">Not sure of the numbers? Pick the closest size for a rough estimate.</p>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {GUESSES.map(({ label, ...g }) => (
+            <button key={label} type="button" className="btn-outline" onClick={() => { setValues(Object.fromEntries(Object.entries(g).map(([k, v]) => [k, String(v)])) as Record<Field, string>); setErr(''); }}>
+              {label}, {g.kcal} kcal
+            </button>
+          ))}
+        </div>
       </div>
       <div className="grid grid-cols-[repeat(auto-fit,minmax(110px,1fr))] gap-2.5">
-        {f('kcal', 'Calories', { ...num, placeholder: 'auto' })}
-        {f('protein', 'Protein (g)', num)}
-        {f('carbs', 'Carbs (g)', num)}
-        {f('fat', 'Fat (g)', num)}
-        {f('fibre', 'Fibre (g)', num)}
+        {NUMBERS.map(([k, label]) => (
+          <div key={k} className="flex min-w-0 flex-col gap-1">
+            <label htmlFor={`c-${k}`} className="text-[13px] text-muted">{label}</label>
+            <input id={`c-${k}`} type="number" inputMode="decimal" min={0} step="any" className="field-input" value={values[k]} onChange={(e) => setValues((v) => ({ ...v, [k]: e.target.value }))} />
+          </div>
+        ))}
       </div>
-      <div className="flex items-center gap-3">
-        <button className="btn-primary" disabled={busy}>Save and pick it</button>
-        <span role="alert" className="text-[13px] text-danger">{err}</span>
-      </div>
+      <p role="alert" className="text-[13px] text-danger empty:hidden">{err}</p>
+      <button className="btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Save and pick it'}</button>
     </form>
   );
 }
 
 export function FoodPicker({
-  custom, onPick, onSaved, onDeleteCustom,
+  custom, onPick, onSaved, onDeleteCustom, smart = false,
 }: {
+  smart?: boolean;
   custom: Food[];
   onPick: (f: Food) => void;
   onSaved: (f: Food) => void;
@@ -98,6 +117,7 @@ export function FoodPicker({
   const [online, setOnline] = useState<Food[]>([]);
   const [onlineMsg, setOnlineMsg] = useState('');
   const [loading, setLoading] = useState(false);
+  const [adding, setAdding] = useState(false);
   const [barcodeBusy, setBarcodeBusy] = useState(false);
   const [barcodeMsg, setBarcodeMsg] = useState('');
 
@@ -109,18 +129,28 @@ export function FoodPicker({
     [custom, cat, query],
   );
 
-  async function searchOnline() {
+  const latest = useRef('');
+  const searchOnline = useCallback(async (term: string) => {
+    latest.current = term;
     setLoading(true); setOnlineMsg(''); setOnline([]);
     try {
-      const res = await fetch(`/api/search?q=${encodeURIComponent(q.trim())}`);
+      const res = await fetch(`/api/search?q=${encodeURIComponent(term)}`);
       const json = await res.json();
       if (!res.ok) throw new Error(json.error);
+      if (latest.current !== term) return;
       setOnline(json.foods);
-      if (!json.foods.length) setOnlineMsg('Nothing found online either. Add it by hand below.');
+      if (!json.foods.length) setOnlineMsg('Nothing found online. Add it below.');
     } catch (e) {
-      setOnlineMsg(e instanceof Error && e.message ? e.message : 'Search failed.');
-    } finally { setLoading(false); }
-  }
+      if (latest.current === term) setOnlineMsg(`${e instanceof Error && e.message ? e.message : 'Search failed.'} You can still add it below.`);
+    } finally { if (latest.current === term) setLoading(false); }
+  }, []);
+
+  const nothingHere = query.length >= 3 && list.length === 0;
+  useEffect(() => {
+    if (!nothingHere) return;
+    const timer = setTimeout(() => searchOnline(q.trim()), 800); // wait for them to stop typing
+    return () => clearTimeout(timer);
+  }, [nothingHere, q, searchOnline]);
 
   const onCode = useCallback(async (code: string) => {
     setBarcodeBusy(true); setBarcodeMsg('Looking up…');
@@ -137,12 +167,14 @@ export function FoodPicker({
 
   return (
     <div className="flex flex-col gap-3.5">
+      {smart && <QuickAdd onPick={onPick} />}
+
       <div>
         <label htmlFor="search" className="sr-only">Search foods</label>
         <input
           id="search" type="search" autoComplete="off" className="field-input"
           placeholder="Search foods, e.g. dal, egg, banana" value={q}
-          onChange={(e) => { setQ(e.target.value); setOnline([]); setOnlineMsg(''); }}
+          onChange={(e) => { setQ(e.target.value); setOnline([]); setOnlineMsg(''); setLoading(false); latest.current = ''; setAdding(false); }}
         />
       </div>
       <div className="-mx-0.5 flex gap-1.5 overflow-x-auto px-0.5 pb-1" role="group" aria-label="Food categories">
@@ -170,8 +202,8 @@ export function FoodPicker({
 
       {query.length >= 2 && (
         <div className="flex flex-col gap-2">
-          <button type="button" className="btn-outline" onClick={searchOnline} disabled={loading}>
-            {loading ? 'Searching Open Food Facts…' : `Not listed? Search packaged foods online for “${q.trim().slice(0, 40)}”`}
+          <button type="button" className="btn-outline" onClick={() => searchOnline(q.trim())} disabled={loading}>
+            {loading ? 'Searching Open Food Facts…' : `Search online for “${q.trim().slice(0, 40)}”`}
           </button>
           {loading && (
             <div className="flex flex-col gap-2" aria-hidden>
@@ -187,6 +219,17 @@ export function FoodPicker({
         </div>
       )}
 
+      {adding ? (
+        <div className="rounded-xl border border-line p-3">
+          <div className="mb-2 flex justify-end"><button type="button" className="link-btn" onClick={() => setAdding(false)}>Close</button></div>
+          <CustomFoodForm initialName={q.trim()} onSaved={(f) => { setAdding(false); setCat('mine'); setQ(''); setOnline([]); setOnlineMsg(''); onSaved(f); }} />
+        </div>
+      ) : (
+        <button type="button" className="btn-ghost" onClick={() => setAdding(true)}>
+          {smart ? 'Enter the numbers myself' : query ? `+ Add “${q.trim().slice(0, 30)}” yourself` : '+ Add your own food'}
+        </button>
+      )}
+
       <details className="rounded-xl border border-dashed border-line px-3 py-2.5">
         <summary className="cursor-pointer font-medium">Scan or type a barcode</summary>
         <div className="mt-3 flex flex-col gap-2">
@@ -195,10 +238,6 @@ export function FoodPicker({
         </div>
       </details>
 
-      <details className="rounded-xl border border-dashed border-line px-3 py-2.5">
-        <summary className="cursor-pointer font-medium">Add a food that is not listed</summary>
-        <CustomFoodForm onSaved={(f) => { setCat('mine'); setQ(''); onSaved(f); }} />
-      </details>
     </div>
   );
 }

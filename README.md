@@ -66,6 +66,17 @@ website cannot count in the background or read the phone's step history. Steps a
 To open it like an app, tap **Install app on this phone** (on Home, Profile or the login page). iPhones show the
 steps instead, as they do not allow a website to start the install.
 
+## Adding a food that is not listed
+
+Type its name. If the built-in list has nothing, the app searches Open Food Facts (packaged foods) by itself.
+Home-cooked dishes are usually not there: use **Add it yourself**, and pick a rough size if you do not know the
+calories. Saved foods appear under **My foods**.
+
+With a free Gemini key (`GEMINI_API_KEY`, from https://aistudio.google.com/apikey) the Food page gets **Add any
+food**: type the food and how much, and it estimates the nutrition. Set the key in `.env.local`, and on Vercel
+under Environment Variables, then redeploy. On Google's free tier, the text you send may be used to improve their
+products and may be read by reviewers. Each person can make 50 lookups a day.
+
 ## Daily targets
 
 The first time someone logs in, the app asks their sex, age, weight, height, activity and aim, then suggests

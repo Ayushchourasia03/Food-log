@@ -9,7 +9,7 @@ const FIELDS = 'code,product_name,brands,serving_size,serving_quantity,nutriment
 
 type Nutr = Record<string, unknown>;
 type Product = {
-  code?: string; product_name?: string; brands?: string; serving_size?: string;
+  code?: string; product_name?: string; brands?: string | string[]; serving_size?: string;
   serving_quantity?: number | string; nutriments?: Nutr;
 };
 
@@ -32,7 +32,8 @@ export function productToFood(p: Product): Food | null {
   const grams = n(p.serving_quantity);
   const useServing = grams !== null && grams > 0 && grams <= 2000;
   const k = useServing ? grams! / 100 : 1;
-  const brand = (p.brands ?? '').split(',')[0]?.trim();
+  // The two search services give brands as text or as a list, sometimes with a language prefix like "xx:".
+  const brand = (Array.isArray(p.brands) ? p.brands[0] ?? '' : (p.brands ?? '').split(',')[0] ?? '').replace(/^[a-z]{2}:/, '').trim();
   return {
     id: `off-${p.code ?? name}`,
     name: (brand ? `${name} (${brand})` : name).slice(0, 80),
@@ -52,13 +53,32 @@ export async function fetchBarcode(code: string): Promise<Food | null> {
   return json.status === 1 && json.product ? productToFood(json.product) : null;
 }
 
-export async function searchOnline(q: string): Promise<Food[]> {
-  const url = new URL('https://world.openfoodfacts.org/cgi/search.pl');
-  url.search = new URLSearchParams({
-    search_terms: q, search_simple: '1', action: 'process', json: '1', page_size: '12', fields: FIELDS,
-  }).toString();
-  const res = await fetch(url, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(12000), cache: 'no-store' });
+async function getProducts(url: string, key: 'hits' | 'products'): Promise<Product[]> {
+  const res = await fetch(url, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(8000), cache: 'no-store' });
   if (!res.ok) throw new Error('search failed');
-  const json = (await res.json()) as { products?: Product[] };
-  return (json.products ?? []).map(productToFood).filter((f): f is Food => f !== null).map((f) => ({ ...f, source: 'online' as const }));
+  const list = ((await res.json()) as Record<string, unknown>)[key];
+  if (!Array.isArray(list)) throw new Error('search failed');
+  return list as Product[];
+}
+
+/** Asks Open Food Facts' newer search first, and the older one if that is down or finds nothing usable. */
+export async function searchOnline(q: string): Promise<Food[]> {
+  // Many products have no nutrition listed, so ask for more than we show.
+  const newer = `https://search.openfoodfacts.org/search?${new URLSearchParams({ q, page_size: '40', fields: FIELDS })}`;
+  const older = `https://world.openfoodfacts.org/cgi/search.pl?${new URLSearchParams({
+    search_terms: q, search_simple: '1', action: 'process', json: '1', page_size: '40', fields: FIELDS,
+  })}`;
+  const usable = (list: Product[]) =>
+    list.map(productToFood).filter((f): f is Food => f !== null && f.kcal > 0).slice(0, 15).map((f) => ({ ...f, source: 'online' as const }));
+
+  let answered = false;
+  for (const [url, key] of [[newer, 'hits'], [older, 'products']] as const) {
+    try {
+      const foods = usable(await getProducts(url, key));
+      answered = true;
+      if (foods.length) return foods;
+    } catch { /* try the next one */ }
+  }
+  if (!answered) throw new Error('search failed');
+  return [];
 }

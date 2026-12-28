@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation';
 import { requireUser } from '@/lib/auth';
 import { isDateStr } from '@/lib/dates';
 import { getGoals, hasGoals, listCustomFoods, listEntries, listMeals } from '@/lib/db';
+import { estimateAvailable } from '@/lib/estimate';
 import { AppHeader } from '@/components/AppHeader';
 import { TodayRedirect } from '@/components/TodayRedirect';
 import { Tracker } from '@/components/Tracker';
@@ -30,7 +31,7 @@ export default async function LogPage({ searchParams }: { searchParams: Promise<
       <AppHeader active="food" />
       <Tracker
         key={date} date={date} initialEntries={entries} initialGoals={goals}
-        initialCustom={custom} savedMeals={meals}
+        initialCustom={custom} savedMeals={meals} smart={estimateAvailable()}
       />
     </>
   );

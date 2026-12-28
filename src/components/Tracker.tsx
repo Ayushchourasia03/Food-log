@@ -14,9 +14,9 @@ import { ServingForm } from './ServingForm';
 import { Summary } from './Summary';
 
 export function Tracker({
-  date, initialEntries, initialGoals, initialCustom, savedMeals,
+  date, initialEntries, initialGoals, initialCustom, savedMeals, smart,
 }: {
-  date: string; initialEntries: Entry[]; initialGoals: Goals; initialCustom: Food[]; savedMeals: SavedMeal[];
+  date: string; initialEntries: Entry[]; initialGoals: Goals; initialCustom: Food[]; savedMeals: SavedMeal[]; smart: boolean;
 }) {
   const [selected, setSelected] = useState<Food | null>(null);
   const [note, setNote] = useState<{ text: string; error: boolean } | null>(null);
@@ -49,7 +49,7 @@ export function Tracker({
     flash(`Added ${food.name}`);
     save(() => addEntry(temp), () => setEntries((e) => e.filter((x) => x.id !== temp.id)),
       (saved) => setEntries((e) => e.map((x) => (x.id === temp.id ? saved : x))));
-    if (remember && food.id.startsWith('off-')) {
+    if (remember && (food.id.startsWith('off-') || food.id.startsWith('ai-'))) {
       save(() => saveCustomFood({ ...food, source: food.source ?? 'manual' }), () => {}, (saved) => setCustom((c) => [saved, ...c]));
     }
   }
@@ -88,7 +88,7 @@ export function Tracker({
           )}
         </div>
         <FoodPicker
-          custom={custom} onPick={pick}
+          custom={custom} onPick={pick} smart={smart}
           onSaved={(f) => { setCustom((c) => [f, ...c]); pick(f); }}
           onDeleteCustom={handleDeleteCustom}
         />
