@@ -82,6 +82,10 @@ body {
   outline-offset: 2px;
 }
 
+/* React to a touch at once: no double-tap wait, no grey flash, and a small press effect. */
+a, button, summary, label, input, select { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+button:not(:disabled):active, a:active { opacity: 0.7; }
+
 @layer components {
   .card { @apply rounded-3xl bg-surface p-5; box-shadow: var(--shadow); }
   .section-title { @apply text-[17px] font-semibold tracking-tight; }

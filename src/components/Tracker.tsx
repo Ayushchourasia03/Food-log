@@ -6,6 +6,7 @@ import type { Entry, Food, Goals, Meal } from '@/lib/types';
 import { DayNav } from './DayNav';
 import { FoodPicker } from './FoodPicker';
 import { GoalsForm } from './GoalsForm';
+import { useSaving } from './useSaved';
 import { MealLog } from './MealLog';
 import { RepeatMeals } from './RepeatMeals';
 import type { SavedMeal } from '@/lib/health';
@@ -17,11 +18,7 @@ export function Tracker({
 }: {
   date: string; initialEntries: Entry[]; initialGoals: Goals; initialCustom: Food[]; savedMeals: SavedMeal[];
 }) {
-  const [entries, setEntries] = useState(initialEntries);
-  const [goals, setGoals] = useState(initialGoals);
-  const [custom, setCustom] = useState(initialCustom);
   const [selected, setSelected] = useState<Food | null>(null);
-  const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ text: string; error: boolean } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const form = useRef<HTMLDivElement>(null);
@@ -32,39 +29,42 @@ export function Tracker({
     timer.current = setTimeout(() => setNote(null), 3500);
   }, []);
 
+  const { save, useSaved } = useSaving((message) => flash(message, true));
+  const [entries, setEntries] = useSaved(initialEntries);
+  const [goals, setGoals] = useSaved(initialGoals);
+  const [custom, setCustom] = useSaved(initialCustom);
+
   const pick = useCallback((f: Food) => {
     setSelected(f);
     requestAnimationFrame(() => form.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
   }, []);
 
-  async function handleAdd(food: Food, qty: number, meal: Meal, remember: boolean) {
-    setBusy(true);
-    const res = await addEntry({
-      eaten_on: date, meal, name: food.name, serving: food.serving, qty,
+  function handleAdd(food: Food, qty: number, meal: Meal, remember: boolean) {
+    const temp: Entry = {
+      id: `tmp-${Math.random()}`, eaten_on: date, meal, name: food.name, serving: food.serving, qty,
       kcal: food.kcal, protein: food.protein, carbs: food.carbs, fat: food.fat, fibre: food.fibre,
-    });
-    if (!res.ok) { setBusy(false); flash(res.error, true); return; }
-    setEntries((e) => [...e, res.data]);
-    if (remember && food.id.startsWith('off-')) {
-      const saved = await saveCustomFood({ ...food, source: food.source ?? 'manual' });
-      if (saved.ok) setCustom((c) => [saved.data, ...c]);
-    }
-    setBusy(false);
+    };
+    setEntries((e) => [...e, temp]);
     setSelected(null);
     flash(`Added ${food.name}`);
+    save(() => addEntry(temp), () => setEntries((e) => e.filter((x) => x.id !== temp.id)),
+      (saved) => setEntries((e) => e.map((x) => (x.id === temp.id ? saved : x))));
+    if (remember && food.id.startsWith('off-')) {
+      save(() => saveCustomFood({ ...food, source: food.source ?? 'manual' }), () => {}, (saved) => setCustom((c) => [saved, ...c]));
+    }
   }
 
-  async function handleRemove(id: string) {
-    const before = entries;
+  function handleRemove(id: string) {
+    const gone = entries.find((x) => x.id === id);
+    if (!gone || id.startsWith('tmp-')) { flash('Still saving. Try again in a moment.'); return; }
     setEntries((e) => e.filter((x) => x.id !== id));
-    const res = await deleteEntry(id);
-    if (!res.ok) { setEntries(before); flash(res.error, true); }
+    save(() => deleteEntry(id), () => setEntries((e) => [...e, gone]));
   }
 
-  async function handleDeleteCustom(id: string) {
-    const res = await deleteCustomFood(id);
-    if (res.ok) setCustom((c) => c.filter((f) => f.id !== id));
-    else flash(res.error, true);
+  function handleDeleteCustom(id: string) {
+    const before = custom;
+    setCustom((c) => c.filter((f) => f.id !== id));
+    save(() => deleteCustomFood(id), () => setCustom(before));
   }
 
   return (
@@ -82,7 +82,7 @@ export function Tracker({
         <div ref={form}>
           {selected && (
             <ServingForm
-              key={selected.id} food={selected} busy={busy} onCancel={() => setSelected(null)}
+              key={selected.id} food={selected} busy={false} onCancel={() => setSelected(null)}
               onAdd={(qty, meal, remember) => handleAdd(selected, qty, meal, remember)}
             />
           )}

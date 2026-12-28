@@ -21,5 +21,6 @@ export async function saveProfile(profile: Profile): Promise<{ error: string }> 
 export async function skipSetup() {
   const user = await requireUser();
   if (!(await db.hasGoals(user.id))) await db.putGoals(user.id, await db.getGoals(user.id));
+  revalidatePath('/', 'layout'); // forget pages loaded ahead, which still say to answer the questions
   redirect('/home');
 }

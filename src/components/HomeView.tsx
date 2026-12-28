@@ -3,13 +3,14 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { addEntry } from '@/app/actions';
-import { saveDay } from '@/app/health-actions';
+import { addWater, saveDay } from '@/app/health-actions';
 import { FOODS } from '@/lib/foods';
 import { MOODS, SLEEP_GOAL, STEP_GOAL, streak, suggestFoods, waterGoal, type Day, type Workout } from '@/lib/health';
 import { g1, kc, totals } from '@/lib/nutrition';
 import { parseDateStr } from '@/lib/dates';
 import type { Entry, Food, Goals } from '@/lib/types';
 import { Icon, type IconName } from './Icon';
+import { useSaving } from './useSaved';
 import { mealNow } from './ServingForm';
 import { Summary } from './Summary';
 import { InstallApp } from './InstallApp';
@@ -18,12 +19,12 @@ export function HomeView({ date, initialEntries, goals, custom, day, weight, wor
   date: string; initialEntries: Entry[]; goals: Goals; custom: Food[]; day?: Day; weight?: number;
   workouts: Workout[]; loggedDays: string[];
 }) {
-  const [entries, setEntries] = useState(initialEntries);
-  const [water, setWater] = useState(day?.water ?? 0);
-  const [veg, setVeg] = useState(false);
-  const [mood, setMood] = useState(day?.mood ?? 0);
-  const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
+  const { save, useSaved } = useSaving(setNote);
+  const [entries, setEntries] = useSaved(initialEntries);
+  const [water, setWater] = useSaved(day?.water ?? 0);
+  const [veg, setVeg] = useState(false);
+  const [mood, setMood] = useSaved(day?.mood ?? 0);
 
   const t = totals(entries);
   const logged = new Set(loggedDays);
@@ -32,29 +33,26 @@ export function HomeView({ date, initialEntries, goals, custom, day, weight, wor
   const picks = suggestFoods(custom.concat(FOODS), goals.kcal - t.kcal, goals.protein - t.protein, veg);
   const minutes = workouts.reduce((n, w) => n + w.minutes, 0);
 
-  async function drink() {
-    setBusy(true);
-    const res = await saveDay(date, 'water', water + 1);
-    if (res.ok) setWater(res.data); else setNote(res.error);
-    setBusy(false);
+  function drink() {
+    setWater((w) => w + 1);
+    save(() => addWater(date, 1), () => setWater((w) => w - 1));
   }
 
-  async function add(f: Food) {
-    setBusy(true);
-    const res = await addEntry({
-      eaten_on: date, meal: mealNow(), name: f.name, serving: f.serving, qty: 1,
+  function add(f: Food) {
+    const temp: Entry = {
+      id: `tmp-${crypto.randomUUID?.() ?? Math.random()}`, eaten_on: date, meal: mealNow(), name: f.name, serving: f.serving, qty: 1,
       kcal: f.kcal, protein: f.protein, carbs: f.carbs, fat: f.fat, fibre: f.fibre,
-    });
-    if (res.ok) { setEntries((e) => [...e, res.data]); setNote(`Added ${f.name}`); }
-    else setNote(res.error);
-    setBusy(false);
+    };
+    setEntries((e) => [...e, temp]);
+    setNote(`Added ${f.name}`);
+    save(() => addEntry(temp), () => setEntries((e) => e.filter((x) => x.id !== temp.id)),
+      (saved) => setEntries((e) => e.map((x) => (x.id === temp.id ? saved : x))));
   }
 
-  async function feel(n: number) {
-    setBusy(true);
-    const res = await saveDay(date, 'mood', n);
-    if (res.ok) setMood(res.data); else setNote(res.error);
-    setBusy(false);
+  function feel(n: number) {
+    const before = mood;
+    setMood(n);
+    save(() => saveDay(date, 'mood', n), () => setMood(before));
   }
 
   const glasses = waterGoal(weight);
@@ -106,7 +104,7 @@ export function HomeView({ date, initialEntries, goals, custom, day, weight, wor
               <div className="text-2xl font-bold tabular-nums">{water} / {glasses}</div>
               <div className="text-xs text-muted">glasses</div>
             </div>
-            <button type="button" className="grid size-10 place-items-center rounded-full bg-water text-white disabled:opacity-50" disabled={busy} onClick={drink} aria-label="+ 1 glass"><Icon name="plus" /></button>
+            <button type="button" className="grid size-10 place-items-center rounded-full bg-water text-white" onClick={drink} aria-label="+ 1 glass"><Icon name="plus" /></button>
           </div>
           {meter(water, glasses, 'var(--water)')}
         </div>
@@ -135,7 +133,7 @@ export function HomeView({ date, initialEntries, goals, custom, day, weight, wor
         <h2 id="mood-h" className="section-title">How do you feel?</h2>
         <div className="mt-3 flex gap-1.5" role="group" aria-label="Mood">
           {MOODS.map((label, i) => (
-            <button key={label} type="button" disabled={busy} aria-pressed={mood === i + 1} onClick={() => feel(i + 1)}
+            <button key={label} type="button" aria-pressed={mood === i + 1} onClick={() => feel(i + 1)}
               className={`flex-1 rounded-xl py-2.5 text-[13px] font-semibold ${mood === i + 1 ? 'bg-accent text-accent-fg' : 'bg-surface2'}`}>{label}</button>
           ))}
         </div>
@@ -157,7 +155,7 @@ export function HomeView({ date, initialEntries, goals, custom, day, weight, wor
                 <span className="block break-words font-semibold">{f.name}</span>
                 <span className="text-[13px] text-muted">{f.serving} · {kc(f.kcal)} kcal · {g1(f.protein)} g protein</span>
               </span>
-              <button type="button" className="grid size-9 shrink-0 place-items-center rounded-full bg-surface2 text-accent disabled:opacity-50" disabled={busy} onClick={() => add(f)} aria-label={`Add ${f.name}`}><Icon name="plus" className="size-4" /></button>
+              <button type="button" className="grid size-9 shrink-0 place-items-center rounded-full bg-surface2 text-accent" onClick={() => add(f)} aria-label={`Add ${f.name}`}><Icon name="plus" className="size-4" /></button>
             </li>
           ))}
         </ul>

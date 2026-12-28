@@ -362,6 +362,16 @@ export async function addDaySteps(userId: string, day: string, n: number): Promi
   return Number(r?.steps);
 }
 
+/** Adds or removes glasses from the stored total. */
+export async function addDayWater(userId: string, day: string, n: number): Promise<number> {
+  const r = await one(
+    `insert into days (user_id, day, water) values (?,?,max(?,0))
+     on conflict (user_id, day) do update set water = max(min(water + ?, 30), 0) returning water`,
+    userId, day, n, n,
+  );
+  return Number(r?.water);
+}
+
 /** Newest first. */
 export async function listWeights(userId: string, limit: number): Promise<Weight[]> {
   return (await all('select day, kg from weights where user_id = ? order by day desc limit ?', userId, limit))
