@@ -1,3 +1,4 @@
+import { InstallApp } from './InstallApp';
 import { GOOGLE_MESSAGES, GoogleButton } from './GoogleButton';
 
 /** The whole login page when Google is set up. New people get their own food log the first time. */
@@ -11,6 +12,7 @@ export function GoogleLogin({ result }: { result?: string }) {
         <GoogleButton />
         {error && <p role="alert" className="text-[13px] text-danger">{error}</p>}
       </section>
+      <InstallApp />
     </div>
   );
 }

@@ -10,6 +10,7 @@ import { g1, kc, totals } from '@/lib/nutrition';
 import type { Entry, Food, Goals } from '@/lib/types';
 import { mealNow } from './ServingForm';
 import { Summary } from './Summary';
+import { InstallApp } from './InstallApp';
 
 export function HomeView({ date, initialEntries, goals, custom, day, weight, workouts, loggedDays }: {
   date: string; initialEntries: Entry[]; goals: Goals; custom: Food[]; day?: Day; weight?: number;
@@ -57,6 +58,7 @@ export function HomeView({ date, initialEntries, goals, custom, day, weight, wor
   return (
     <>
       <p className="font-medium">{run > 0 ? `${run} day streak. Keep it going.` : 'Log a meal to start your streak.'}</p>
+      <InstallApp dismissable />
       <Summary entries={entries} goals={goals} />
       <Link href={`/log?date=${date}`} className="btn-primary">Add food</Link>
 

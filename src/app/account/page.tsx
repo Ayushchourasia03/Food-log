@@ -4,6 +4,7 @@ import { requireUser } from '@/lib/auth';
 import { getGoals, getProfile, hasGoogle, joinedOn } from '@/lib/db';
 import { googleOrigin } from '@/lib/google';
 import { ACTIVITY, AIMS, planTargets } from '@/lib/plan';
+import { InstallApp } from '@/components/InstallApp';
 import { AppHeader } from '@/components/AppHeader';
 import { GOOGLE_MESSAGES, GoogleButton } from '@/components/GoogleButton';
 
@@ -89,6 +90,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
       )}
 
       <Link href="/setup" className="btn-primary">{profile ? 'Edit details and goal' : 'Add your details'}</Link>
+      <InstallApp />
       <form action={logOut} className="flex">
         <button type="submit" className="btn-ghost w-full text-danger">Log out</button>
       </form>

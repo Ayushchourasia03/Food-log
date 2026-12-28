@@ -61,7 +61,8 @@ The first account created takes over any food logged before accounts were added.
 - **Profile** (top right): your details, goal, targets and log out.
 
 Steps and sleep are typed in by hand: a website cannot read them from your phone.
-To open it like an app, use **Add to Home screen** in your phone browser.
+To open it like an app, tap **Install app on this phone** (on Home, Profile or the login page). iPhones show the
+steps instead, as they do not allow a website to start the install.
 
 ## Daily targets
 

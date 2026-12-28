@@ -19,10 +19,14 @@ export const viewport: Viewport = {
   ],
 };
 
+// Runs before the app loads, because the browser may offer installing only once and very early.
+const KEEP_INSTALL_PROMPT = "addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.installEvent=e})";
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
       <body className="min-h-dvh pb-[calc(88px+env(safe-area-inset-bottom))] pl-[max(16px,env(safe-area-inset-left))] pr-[max(16px,env(safe-area-inset-right))] pt-[max(20px,env(safe-area-inset-top))]">
+        <script dangerouslySetInnerHTML={{ __html: KEEP_INSTALL_PROMPT }} />
         <div className="mx-auto flex max-w-2xl flex-col gap-5">{children}</div>
       </body>
     </html>
