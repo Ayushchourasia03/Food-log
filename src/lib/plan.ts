@@ -14,13 +14,24 @@ export const ACTIVITY = {
 /**
  * protein: grams per kg of body weight, before EXTRA_PROTEIN_G. fat: share of calories (carbs get the rest).
  * maxKgWeek: fastest change we will plan for, so that a short timeframe cannot produce a crash diet.
+ * maxCut: the largest share of the calories you use that we will take away.
  */
 export const AIMS = {
-  lose: { label: 'Lose weight', protein: 1.8, fat: 0.25, maxKgWeek: 0.75 },
-  muscle: { label: 'Build muscle', protein: 2, fat: 0.2, maxKgWeek: 0.25 },
-  gain: { label: 'Gain weight', protein: 1.4, fat: 0.3, maxKgWeek: 0.5 },
-  maintain: { label: 'Stay the same weight', protein: 1.2, fat: 0.27, maxKgWeek: 0 },
+  lose: { label: 'Lose weight', about: 'Eat less than you use, to bring your weight down.', protein: 1.8, fat: 0.25, maxKgWeek: 0.75, maxCut: 0.25 },
+  recomp: { label: 'Lose fat and build muscle', about: 'A smaller calorie cut with high protein and strength training. Your target can be your weight now.', protein: 2, fat: 0.22, maxKgWeek: 0.5, maxCut: 0.2 },
+  muscle: { label: 'Build muscle', about: 'Eat a little more than you use, to add muscle with little fat.', protein: 2, fat: 0.2, maxKgWeek: 0.25, maxCut: 0 },
+  gain: { label: 'Gain weight', about: 'Eat more than you use, to bring your weight up.', protein: 1.4, fat: 0.3, maxKgWeek: 0.5, maxCut: 0 },
+  maintain: { label: 'Stay the same and get fitter', about: 'Eat about as much as you use.', protein: 1.2, fat: 0.27, maxKgWeek: 0, maxCut: 0 },
 } as const;
+
+/** The aim that usually fits a height and weight, and the healthy weight range. Null until both make sense. */
+export function suggestAim(heightCm: number, weightKg: number) {
+  if (!(heightCm >= 120 && heightCm <= 230 && weightKg >= 30 && weightKg <= 300)) return null;
+  const m2 = (heightCm / 100) ** 2;
+  const bmi = weightKg / m2;
+  const aim: keyof typeof AIMS = bmi < 18.5 ? 'gain' : bmi >= 25 ? 'recomp' : 'muscle';
+  return { aim, low: Math.ceil(18.5 * m2), high: Math.floor(24.9 * m2) };
+}
 
 const KCAL_PER_KG = 7700; // rough energy in a kilogram of body weight
 const WEEKS_PER_MONTH = 4.345;
@@ -56,7 +67,8 @@ export function planTargets(p: Profile): Plan {
   const m2 = (p.heightCm / 100) ** 2;
   const bmi = p.weightKg / m2;
   const aim = AIMS[p.aim];
-  if (p.aim === 'lose' && bmi < 18.5) {
+  const cuts = aim.maxCut > 0; // aims that may eat less than is used
+  if (cuts && bmi < 18.5) {
     return fail('Your weight is already low for your height, so we will not suggest losing more. Choose another aim, or talk to a doctor.');
   }
   let change = 0; // kg to gain (positive) or lose (negative)
@@ -66,8 +78,9 @@ export function planTargets(p: Profile): Plan {
     change = p.targetKg - p.weightKg;
     if (p.aim === 'lose' && change >= 0) return fail('To lose weight, the target must be below your weight now.');
     if (p.aim === 'gain' && change <= 0) return fail('To gain weight, the target must be above your weight now.');
-    if (p.aim === 'muscle' && change < 0) return fail('To build muscle, the target cannot be below your weight now. To slim down first, choose Lose weight.');
-    if (p.aim === 'lose' && p.targetKg / m2 < 18.5) {
+    if (p.aim === 'recomp' && change > 0) return fail('To lose fat, the target cannot be above your weight now. To add weight, choose Build muscle.');
+    if (p.aim === 'muscle' && change < 0) return fail('To build muscle, the target cannot be below your weight now. To slim down too, choose Lose fat and build muscle.');
+    if (change < 0 && p.targetKg / m2 < 18.5) {
       return fail(`That target is too low for your height. Choose ${Math.ceil(18.5 * m2)} kg or more.`);
     }
   }
@@ -78,11 +91,11 @@ export function planTargets(p: Profile): Plan {
 
   // Calories needed to move that much in that time, limited to a safe weekly pace.
   const wanted = change === 0 ? 0 : Math.abs(change) / (p.months! * WEEKS_PER_MONTH);
-  const safest = p.aim === 'lose' ? Math.min(aim.maxKgWeek, p.weightKg * 0.0075) : aim.maxKgWeek;
+  const safest = change < 0 ? Math.min(aim.maxKgWeek, p.weightKg * 0.0075) : aim.maxKgWeek;
   let daily = (Math.min(wanted, safest) * KCAL_PER_KG) / 7;
-  if (p.aim === 'lose') daily = Math.min(daily, maintenance * 0.25);
+  if (change < 0) daily = Math.min(daily, maintenance * aim.maxCut);
   let kcal = maintenance + Math.sign(change) * daily;
-  if (p.aim === 'lose') {
+  if (change < 0) {
     // Never suggest less than this without medical supervision (or less than maintenance, if that is lower still).
     kcal = Math.max(kcal, Math.min(p.sex === 'male' ? 1500 : 1200, maintenance));
   }
@@ -102,7 +115,9 @@ export function planTargets(p: Profile): Plan {
       if (months > p.months!) notes.push(`${p.months} ${p.months! > 1 ? 'months is' : 'month is'} too fast to be safe, so we planned a steadier pace.`);
     }
   }
-  if (p.aim === 'muscle') notes.push('Muscle needs strength training 3 or more days a week. Food alone will not build it.');
+  if (p.aim === 'muscle' || p.aim === 'recomp') notes.push('Muscle needs strength training 3 or more days a week. Food alone will not build it.');
+  if (p.aim === 'recomp') notes.push('The scale may move slowly while muscle replaces fat, so check your waist as well.');
+  if ((p.aim === 'muscle' || p.aim === 'gain') && bmi >= 27) notes.push('You are above the healthy weight range for your height. Lose fat and build muscle may suit you better.');
 
   // For heavier people, protein is based on the top of the healthy weight range, not on total weight.
   const basis = Math.min(p.weightKg, 25 * m2);

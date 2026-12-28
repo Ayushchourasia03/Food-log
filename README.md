@@ -80,8 +80,9 @@ products and may be read by reviewers. Each person can make 50 lookups a day.
 ## Daily targets
 
 The first time someone logs in, the app asks their sex, age, weight, height, activity and aim, then suggests
-calories, protein, carbs, fat and fibre (protein includes an extra 30 g). The **Profile** page shows these details. Aims are lose weight, build muscle (more protein, less fat), gain weight, or
-stay the same. For the first three they give a target weight and a number of months, and the calories follow from
+calories, protein, carbs, fat and fibre (protein includes an extra 30 g). The **Profile** page shows these details. Aims are lose weight, lose fat and build muscle (a smaller calorie cut with high
+protein), build muscle, gain weight, or stay the same and get fitter. The app suggests one from height and weight.
+For the first four they give a target weight and a number of months, and the calories follow from
 that, limited to a safe weekly pace. They can skip it, redo it later or edit any number under **Daily targets**.
 The answers are saved with their account. The numbers are estimates for adults, not medical advice.
 

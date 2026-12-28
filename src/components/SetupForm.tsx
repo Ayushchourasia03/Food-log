@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useState, useTransition } from 'react';
 import { saveProfile, skipSetup } from '@/app/setup-actions';
-import { ACTIVITY, AIMS, planTargets, type Profile } from '@/lib/plan';
+import { ACTIVITY, AIMS, planTargets, suggestAim, type Profile } from '@/lib/plan';
 
 export function SetupForm({ saved, firstTime }: { saved: Profile | null; firstTime: boolean }) {
   const [sex, setSex] = useState<string>(saved?.sex ?? '');
@@ -25,6 +25,7 @@ export function SetupForm({ saved, firstTime }: { saved: Profile | null; firstTi
     ...(aim && aim !== 'maintain' ? { targetKg: Number(target), months: Number(months) } : {}),
   } as Profile;
   const hasTarget = aim !== 'maintain';
+  const tip = Number(age) >= 18 ? suggestAim(heightCm, Number(weight)) : null;
   const complete = sex && age && weight && (unit === 'cm' ? cm : ft) && activity && aim && (!hasTarget || (target && months));
   // Under-18s are told straight away, without filling in the rest.
   const plan = complete || (sex && Number(age) > 0 && Number(age) < 18) ? planTargets(profile) : null;
@@ -68,12 +69,20 @@ export function SetupForm({ saved, firstTime }: { saved: Profile | null; firstTi
       </div>
       {select('activity', 'How active are you?', activity, setActivity, Object.entries(ACTIVITY).map(([v, a]) => [v, a.label]))}
       {select('aim', 'What do you want to do?', aim, setAim, Object.entries(AIMS).map(([v, a]) => [v, a.label]))}
+      {aim && <p className={`-mt-2 ${label}`}>{AIMS[aim as keyof typeof AIMS].about}</p>}
+      {tip && tip.aim !== aim && (
+        <p className={label}>
+          For your height and weight we would suggest{' '}
+          <button type="button" className="link-btn" onClick={() => setAim(tip.aim)}>{AIMS[tip.aim].label}</button>.
+        </p>
+      )}
       {aim && hasTarget && (
         <div className="flex gap-2.5">
           {field('target', 'Target weight (kg)', target, setTarget)}
           {field('months', 'In how many months?', months, setMonths)}
         </div>
       )}
+      {aim && hasTarget && tip && <p className={`-mt-2 ${label}`}>A healthy weight for your height is about {tip.low} to {tip.high} kg.</p>}
 
       {plan && !plan.ok && <p role="alert" className="text-[13px] text-danger">{plan.error}</p>}
       {plan?.ok && (
