@@ -12,7 +12,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const user = await requireUser();
   if (!(await hasGoals(user.id))) redirect('/setup');
   const { date } = await searchParams;
-  if (!isDateStr(date)) return <><AppHeader active="home" /><TodayRedirect to="/home" /></>;
+  if (!isDateStr(date)) return <><AppHeader active="home" /><TodayRedirect to="/home" page="home" /></>;
 
   const [entries, goals, custom, days, weights, workouts, totals, profile] = await Promise.all([
     listEntries(user.id, date), getGoals(user.id), listCustomFoods(user.id), listDays(user.id, date),

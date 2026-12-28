@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic';
 export default async function TrackPage({ searchParams }: { searchParams: Promise<{ date?: string }> }) {
   const user = await requireUser();
   const { date } = await searchParams;
-  if (!isDateStr(date)) return <><AppHeader active="track" /><TodayRedirect to="/track" /></>;
+  if (!isDateStr(date)) return <><AppHeader active="track" /><TodayRedirect to="/track" page="track" /></>;
 
   const [days, weights, workouts, profile] = await Promise.all([
     listDays(user.id, date), listWeights(user.id, 30), listWorkouts(user.id, date), getProfile(user.id),

@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState, useCallback } from 'react';
+import { Bone } from './Skeleton';
 import { FOODS } from '@/lib/foods';
 import { kc } from '@/lib/nutrition';
 import type { Food } from '@/lib/types';
@@ -172,6 +173,11 @@ export function FoodPicker({
           <button type="button" className="btn-outline" onClick={searchOnline} disabled={loading}>
             {loading ? 'Searching Open Food Facts…' : `Not listed? Search packaged foods online for “${q.trim().slice(0, 40)}”`}
           </button>
+          {loading && (
+            <div className="flex flex-col gap-2" aria-hidden>
+              <Bone className="h-12" /><Bone className="h-12" /><Bone className="h-12" />
+            </div>
+          )}
           {onlineMsg && <p role="status" className="text-[13px] text-muted">{onlineMsg}</p>}
           {online.length > 0 && (
             <ul className="max-h-[300px] overflow-y-auto rounded-xl border border-line">

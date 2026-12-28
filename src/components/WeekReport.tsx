@@ -6,6 +6,7 @@ import type { DayTotal } from '@/lib/db';
 import type { Day, Weight, Workout } from '@/lib/health';
 import { g1, kc } from '@/lib/nutrition';
 import type { Goals } from '@/lib/types';
+import { Bone } from './Skeleton';
 
 const avg = (v: number[]) => (v.length ? v.reduce((a, b) => a + b, 0) / v.length : null);
 
@@ -14,7 +15,7 @@ export function WeekReport({ totals, goals, days, weights, workouts }: {
 }) {
   const [today, setToday] = useState<string | null>(null);
   useEffect(() => setToday(toDateStr(new Date())), []);
-  if (!today) return null;
+  if (!today) return <Bone className="h-96" />;
 
   const from = shiftDate(today, -6);
   const inWeek = (d: string) => d >= from && d <= today;

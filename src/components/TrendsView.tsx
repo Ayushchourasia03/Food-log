@@ -6,6 +6,7 @@ import { g1, kc } from '@/lib/nutrition';
 import type { Goals } from '@/lib/types';
 import type { DayTotal } from '@/lib/db';
 import { BarChart, type Point } from './BarChart';
+import { Bone } from './Skeleton';
 
 const CHARTS = [
   { key: 'kcal', label: 'Calories', unit: 'kcal', color: 'var(--accent)' },
@@ -26,7 +27,7 @@ export function TrendsView({ totals, goals }: { totals: DayTotal[]; goals: Goals
     return Array.from({ length: days }, (_, i) => shiftDate(today, i - (days - 1)));
   }, [today, days]);
 
-  if (!today) return <p className="text-muted">Loading…</p>;
+  if (!today) return <Bone className="h-48" />;
 
   const logged = range.filter((d) => byDay.has(d));
 
