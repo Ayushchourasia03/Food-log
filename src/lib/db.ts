@@ -51,7 +51,7 @@ const SCHEMA = `
   );
   create table if not exists days (
     user_id text not null references users (id) on delete cascade, day text not null,
-    water integer not null default 0, sleep real not null default 0, steps integer not null default 0,
+    water integer not null default 0, sleep real not null default 0, steps integer not null default 0, mood integer not null default 0,
     primary key (user_id, day)
   );
   create table if not exists weights (
@@ -85,15 +85,16 @@ async function setUp(db: Client) {
   await db.batch(SCHEMA.split(';').filter((x) => x.trim()), 'write');
   const missing = async (table: string, column: string) =>
     !(await db.execute(`pragma table_info(${table})`)).rows.some((c) => c.name === column);
-  const [entries, foods, users, profiles] = await Promise.all([
+  const [entries, foods, users, profiles, days] = await Promise.all([
     missing('entries', 'user_id'), missing('custom_foods', 'user_id'), missing('users', 'google_sub'),
-    missing('profiles', 'target_kg'),
+    missing('profiles', 'target_kg'), missing('days', 'mood'),
   ]);
   const owner = 'add column user_id text references users (id) on delete cascade';
   await db.batch([
     ...(entries ? [`alter table entries ${owner}`] : []),
     ...(foods ? [`alter table custom_foods ${owner}`] : []),
     ...(users ? ['alter table users add column google_sub text'] : []),
+    ...(days ? ['alter table days add column mood integer not null default 0'] : []),
     ...(profiles ? ['alter table profiles add column target_kg real', 'alter table profiles add column months real'] : []),
     'create unique index if not exists users_google_idx on users (google_sub)',
     'drop index if exists entries_day_idx',
@@ -102,7 +103,7 @@ async function setUp(db: Client) {
   ], 'write');
 }
 
-const g = globalThis as unknown as { __foodDbV7?: Promise<Client> };
+const g = globalThis as unknown as { __foodDbV8?: Promise<Client> };
 
 async function connect(): Promise<Client> {
   const url = process.env.TURSO_DATABASE_URL;
@@ -125,7 +126,7 @@ async function connect(): Promise<Client> {
 
 function open(): Promise<Client> {
   // A failed connection is forgotten, so the next request tries again.
-  return (g.__foodDbV7 ??= connect().catch((e) => { g.__foodDbV7 = undefined; throw e; }));
+  return (g.__foodDbV8 ??= connect().catch((e) => { g.__foodDbV8 = undefined; throw e; }));
 }
 
 type Row = Record<string, unknown>;
@@ -337,14 +338,14 @@ export async function dailyTotals(userId: string, since: string): Promise<DayTot
   }));
 }
 
-const toDay = (r: Row): Day => ({ day: String(r.day), water: Number(r.water), sleep: Number(r.sleep), steps: Number(r.steps) });
+const toDay = (r: Row): Day => ({ day: String(r.day), water: Number(r.water), sleep: Number(r.sleep), steps: Number(r.steps), mood: Number(r.mood) });
 
 export async function listDays(userId: string, since: string): Promise<Day[]> {
   return (await all('select * from days where user_id = ? and day >= ? order by day', userId, since)).map(toDay);
 }
 
 /** `field` is checked by the caller against a fixed list, so it is safe to place in the statement. */
-export async function setDay(userId: string, day: string, field: 'water' | 'sleep' | 'steps', value: number) {
+export async function setDay(userId: string, day: string, field: 'water' | 'sleep' | 'steps' | 'mood', value: number) {
   await run(
     `insert into days (user_id, day, ${field}) values (?,?,?) on conflict (user_id, day) do update set ${field} = excluded.${field}`,
     userId, day, value,
@@ -424,4 +425,23 @@ export async function mealItems(userId: string, id: string): Promise<MealItem[] 
 
 export async function removeMeal(userId: string, id: string) {
   await run('delete from saved_meals where id = ? and user_id = ?', id, userId);
+}
+
+/** Everything stored about one person, for their download. No password hash or login tokens. */
+export async function exportRows(userId: string) {
+  const rows = (table: string, order: string) => all(`select * from ${table} where user_id = ? order by ${order}`, userId);
+  const [profile, targets, food, myFoods, days, weights, workouts, meals] = await Promise.all([
+    rows('profiles', 'user_id'), rows('user_goals', 'user_id'), rows('entries', 'eaten_on, rowid'), rows('custom_foods', 'rowid'),
+    rows('days', 'day'), rows('weights', 'day'), rows('workouts', 'day, rowid'), rows('saved_meals', 'rowid'),
+  ]);
+  return { profile, targets, food, my_foods: myFoods, daily: days, weight: weights, workouts, saved_meals: meals };
+}
+
+/** Removes the account and all of its data in one go. Tables are listed so this does not rely on cascades. */
+export async function deleteUser(userId: string) {
+  const owned = ['sessions', 'entries', 'custom_foods', 'user_goals', 'profiles', 'days', 'weights', 'workouts', 'saved_meals'];
+  await (await open()).batch([
+    ...owned.map((t) => ({ sql: `delete from ${t} where user_id = ?`, args: [userId] })),
+    { sql: 'delete from users where id = ?', args: [userId] },
+  ], 'write');
 }

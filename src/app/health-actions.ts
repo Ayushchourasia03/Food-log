@@ -23,7 +23,7 @@ async function act<T>(day: string, work: (userId: string) => Promise<Result<T>>)
   }
 }
 
-const LIMITS = { water: 30, sleep: 24, steps: 100000 } as const;
+const LIMITS = { water: 30, sleep: 24, steps: 100000, mood: 5 } as const;
 
 export async function saveDay(day: string, field: keyof typeof LIMITS, value: number) {
   return act<number>(day, async (userId) => {

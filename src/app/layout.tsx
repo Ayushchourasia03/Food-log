@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from 'next';
 import '@fontsource-variable/inter';
-import '@fontsource-variable/space-grotesk';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -14,8 +13,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: 'cover',
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#f2f5f0' },
-    { media: '(prefers-color-scheme: dark)', color: '#0e1411' },
+    { media: '(prefers-color-scheme: light)', color: '#f3f4f6' },
+    { media: '(prefers-color-scheme: dark)', color: '#0b0d10' },
   ],
 };
 
@@ -27,7 +26,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en">
       <body className="min-h-dvh pb-[calc(88px+env(safe-area-inset-bottom))] pl-[max(16px,env(safe-area-inset-left))] pr-[max(16px,env(safe-area-inset-right))] pt-[max(20px,env(safe-area-inset-top))]">
         <script dangerouslySetInnerHTML={{ __html: KEEP_INSTALL_PROMPT }} />
-        <div className="mx-auto flex max-w-2xl flex-col gap-5">{children}</div>
+        <div className="mx-auto flex max-w-2xl flex-col gap-4">{children}</div>
       </body>
     </html>
   );

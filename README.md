@@ -56,7 +56,8 @@ The first account created takes over any food logged before accounts were added.
 
 - **Home**: today at a glance, your streak, quick water, and food ideas that fit what is left (with a veg only switch).
 - **Food**: log meals, save a meal to add again in one tap, or copy the day before.
-- **Track**: water, sleep, steps, weight with a chart, and workouts with estimated calories.
+- **Track**: water, sleep, steps, weight with a chart, workouts with estimated calories, and guided breathing.
+- **Daily goals** and a **mood** check-in on Home. **Download my data** and **Delete account** on Profile.
 - **Report**: the last 7 days, and food trends for 7 or 30 days.
 - **Profile** (top right): your details, goal, targets and log out.
 

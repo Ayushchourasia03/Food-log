@@ -44,6 +44,15 @@ export async function signUp(_prev: AuthState, form: FormData): Promise<AuthStat
   redirect('/home');
 }
 
+/** Permanent. The person has to type DELETE, so one stray tap cannot do it. */
+export async function deleteAccount(form: FormData) {
+  const user = await auth.requireUser();
+  if (read(form, 'confirm').trim() !== 'DELETE') redirect('/account?delete=confirm');
+  await db.deleteUser(user.id);
+  await auth.endSession();
+  redirect('/login');
+}
+
 export async function logOut() {
   await auth.endSession();
   redirect('/login');

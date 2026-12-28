@@ -102,9 +102,6 @@ export function Tracker({
       <RepeatMeals date={date} entries={entries} saved={savedMeals} onAdded={(added) => setEntries((e) => [...e, ...added])} />
 
       <GoalsForm goals={goals} onSaved={setGoals} />
-      <p className="text-[13px] text-muted">
-        Values are typical estimates for one serving. Home cooking varies, so treat totals as a close guide, not a measurement.
-      </p>
     </>
   );
 }

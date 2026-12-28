@@ -14,7 +14,8 @@ export const WORKOUTS = {
 } as const;
 export type WorkoutKind = keyof typeof WORKOUTS;
 
-export type Day = { day: string; water: number; sleep: number; steps: number };
+export type Day = { day: string; water: number; sleep: number; steps: number; mood: number };
+export const MOODS = ['Bad', 'Low', 'Okay', 'Good', 'Great'] as const;
 export type Weight = { day: string; kg: number };
 export type Workout = { id: string; day: string; kind: WorkoutKind; minutes: number; kcal: number };
 export type SavedMeal = { id: string; name: string; count: number; kcal: number; protein: number };

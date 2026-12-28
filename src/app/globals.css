@@ -1,37 +1,47 @@
 @import 'tailwindcss';
 
 :root {
-  --bg: #f2f5f0;
+  --bg: #f3f4f6;
   --surface: #ffffff;
-  --surface-2: #e8eee7;
-  --fg: #16201a;
-  --muted: #566559;
-  --line: #d5ddd4;
-  --accent: #0b6e5c;
+  --surface-2: #eceef2;
+  --fg: #12161c;
+  --muted: #667085;
+  --line: #e4e7ec;
+  --accent: #0e7c56;
   --accent-fg: #ffffff;
-  --danger: #b3322f;
-  --protein: #3559c7;
-  --carbs: #c07a00;
-  --fat: #c0405f;
-  --fibre: #3c8a3e;
+  --danger: #c0352f;
+  --protein: #4762d9;
+  --carbs: #d98e04;
+  --fat: #d9486a;
+  --fibre: #2f9460;
+  --water: #1c86c9;
+  --sleep: #7357c9;
+  --steps: #dd6b1f;
+  --workout: #cc3f52;
+  --shadow: 0 1px 2px rgb(16 24 40 / 0.06), 0 1px 8px rgb(16 24 40 / 0.04);
   color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0e1411;
-    --surface: #161f1a;
-    --surface-2: #1f2a24;
-    --fg: #e6eee8;
-    --muted: #9aaa9f;
-    --line: #2b382f;
-    --accent: #4cc7a8;
-    --accent-fg: #06201a;
+    --bg: #0b0d10;
+    --surface: #15181d;
+    --surface-2: #20242b;
+    --fg: #eceff3;
+    --muted: #98a2b3;
+    --line: #272c34;
+    --accent: #3fc391;
+    --accent-fg: #052016;
     --danger: #ff8a84;
-    --protein: #7c9bff;
-    --carbs: #f0ae3b;
-    --fat: #ff86a2;
-    --fibre: #7bcb7d;
+    --protein: #8499ff;
+    --carbs: #f3b13c;
+    --fat: #ff85a0;
+    --fibre: #6fcf97;
+    --water: #5ab8ee;
+    --sleep: #a991f0;
+    --steps: #ff9a56;
+    --workout: #ff7d8d;
+    --shadow: none;
     color-scheme: dark;
   }
 }
@@ -50,8 +60,12 @@
   --color-carbs: var(--carbs);
   --color-fat: var(--fat);
   --color-fibre: var(--fibre);
+  --color-water: var(--water);
+  --color-sleep: var(--sleep);
+  --color-steps: var(--steps);
+  --color-workout: var(--workout);
   --font-sans: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-display: 'Space Grotesk Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
 
 body {
@@ -69,18 +83,19 @@ body {
 }
 
 @layer components {
-  .card { @apply rounded-2xl border border-line bg-surface p-4; }
+  .card { @apply rounded-3xl bg-surface p-5; box-shadow: var(--shadow); }
+  .section-title { @apply text-[17px] font-semibold tracking-tight; }
   .field-input {
-    @apply h-10 w-full min-w-0 rounded-xl border border-line bg-bg px-3 text-fg;
+    @apply h-11 w-full min-w-0 rounded-xl border border-transparent bg-surface2 px-3.5 text-fg focus:border-accent;
   }
   .btn-primary {
-    @apply inline-flex h-10 items-center justify-center rounded-xl bg-accent px-5 font-semibold text-accent-fg disabled:opacity-50;
+    @apply inline-flex h-12 items-center justify-center rounded-2xl bg-accent px-5 font-semibold text-accent-fg active:scale-[0.99] disabled:opacity-50;
   }
   .btn-ghost {
-    @apply inline-flex h-10 items-center justify-center rounded-xl border border-line bg-surface px-4 font-medium disabled:opacity-50;
+    @apply inline-flex h-11 items-center justify-center rounded-xl bg-surface2 px-4 font-semibold disabled:opacity-50;
   }
   .btn-outline {
-    @apply inline-flex items-center justify-center rounded-xl border border-accent px-3 py-2 text-left font-medium text-accent disabled:opacity-50;
+    @apply inline-flex items-center justify-center rounded-full bg-surface2 px-4 py-2 text-left text-sm font-semibold text-accent disabled:opacity-50;
   }
   .link-btn { @apply text-[13px] text-muted underline; }
 }

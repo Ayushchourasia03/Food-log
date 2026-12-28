@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { logOut } from '@/app/auth-actions';
+import { deleteAccount, logOut } from '@/app/auth-actions';
 import { requireUser } from '@/lib/auth';
 import { getGoals, getProfile, hasGoogle, joinedOn } from '@/lib/db';
 import { googleOrigin } from '@/lib/google';
@@ -13,7 +13,7 @@ export const dynamic = 'force-dynamic';
 function Details({ title, rows }: { title: string; rows: [string, string][] }) {
   return (
     <section className="card">
-      <h2 className="font-display text-lg font-semibold">{title}</h2>
+      <h2 className="section-title">{title}</h2>
       <dl className="mt-2 divide-y divide-line">
         {rows.map(([k, v]) => (
           <div key={k} className="flex justify-between gap-4 py-2">
@@ -31,9 +31,9 @@ const feet = (cm: number) => {
   return `${Math.floor(inches / 12)} ft ${inches % 12} in`;
 };
 
-export default async function ProfilePage({ searchParams }: { searchParams: Promise<{ google?: string }> }) {
+export default async function ProfilePage({ searchParams }: { searchParams: Promise<{ google?: string; delete?: string }> }) {
   const user = await requireUser();
-  const { google } = await searchParams;
+  const { google, delete: asked } = await searchParams;
   const [profile, goals, connected, joined] = await Promise.all([
     getProfile(user.id), getGoals(user.id), hasGoogle(user.id), joinedOn(user.id),
   ]);
@@ -91,6 +91,26 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
 
       <Link href="/setup" className="btn-primary">{profile ? 'Edit details and goal' : 'Add your details'}</Link>
       <InstallApp />
+
+      <section className="card flex flex-col gap-3">
+        <h2 className="section-title">Your data</h2>
+        {/* A plain link: it downloads a file rather than opening a page. */}
+        <a href="/api/export" download className="btn-ghost">Download my data</a>
+        <details open={asked === 'confirm'}>
+          <summary className="cursor-pointer text-sm font-semibold text-danger">Delete account</summary>
+          <form action={deleteAccount} className="mt-3 flex flex-col gap-2">
+            <label htmlFor="confirm" className="text-[13px] text-muted">This removes your account and everything in it for good. Type DELETE to confirm.</label>
+            <input id="confirm" name="confirm" className="field-input" autoComplete="off" required />
+            {asked === 'confirm' && <p role="alert" className="text-[13px] text-danger">Type DELETE in capital letters.</p>}
+            <button type="submit" className="btn-ghost text-danger">Delete my account</button>
+          </form>
+        </details>
+      </section>
+
+      <p className="px-1 text-[13px] text-muted">
+        Calories, nutrients and calories burned are estimates, not medical advice. Your data is stored in this app&apos;s
+        database, which its owner can access.
+      </p>
       <form action={logOut} className="flex">
         <button type="submit" className="btn-ghost w-full text-danger">Log out</button>
       </form>

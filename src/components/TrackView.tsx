@@ -7,6 +7,7 @@ import { SLEEP_GOAL, STEP_GOAL, waterGoal, WORKOUTS, type Day, type Weight, type
 import type { Profile } from '@/lib/plan';
 import { WeightChart } from './WeightChart';
 import { StepCounter } from './StepCounter';
+import { Breathing } from './Breathing';
 import { toDateStr } from '@/lib/dates';
 
 export function TrackView({ date, day, initialWeights, initialWorkouts, profile }: {
@@ -37,7 +38,7 @@ export function TrackView({ date, day, initialWeights, initialWorkouts, profile 
   }
   const status = (at: string) => <p role="status" className="min-h-[1.2em] text-[13px] text-accent">{msg.at === at ? msg.text : ''}</p>;
   const setGlasses = (n: number) => save('water', () => saveDay(date, 'water', n), setWater);
-  const title = (text: string) => <h2 className="font-display text-lg font-semibold">{text}</h2>;
+  const title = (text: string) => <h2 className="section-title">{text}</h2>;
 
   return (
     <>
@@ -129,6 +130,8 @@ export function TrackView({ date, day, initialWeights, initialWorkouts, profile 
         ))}
         <p className="text-[13px] text-muted">Calories burned are a rough estimate. Your food target already allows for your usual activity.</p>
       </section>
+
+      <Breathing />
     </>
   );
 }
